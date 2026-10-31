@@ -1,0 +1,84 @@
+#!/bin/bash
+# Keeps the Pi reachable: joins a saved Wi-Fi network (the one Raspberry Pi
+# Imager set up, plus any extra from the config) and, when none is in range,
+# starts the "jarvis-hotspot" access point at 192.168.4.1.
+# While the hotspot has had nobody connected for HOTSPOT_RETRY_MINUTES, it
+# briefly drops the hotspot to look for the saved Wi-Fi again (0 = never).
+# Ethernet, if plugged in, is handled by NetworkManager on its own.
+
+CONF=/etc/car-jarvis/jarvis.conf
+HOTSPOT=jarvis-hotspot
+BOOT_WAIT=45      # seconds to wait for saved Wi-Fi at boot
+RETRY_WAIT=40     # seconds to try saved Wi-Fi on each retry
+
+conf() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*\$/\1/p" "$CONF" 2>/dev/null | tail -n1; }
+RETRY_MIN=$(conf HOTSPOT_RETRY_MINUTES); RETRY_MIN=${RETRY_MIN:-5}
+
+client_wifi() {  # saved Wi-Fi connections that aren't the hotspot
+    nmcli -t -f NAME,TYPE connection show | awk -F: -v h="$HOTSPOT" '$2=="802-11-wireless" && $1!=h {print $1}'
+}
+wifi_up() {  # name of the active Wi-Fi client connection, if any
+    nmcli -t -f NAME,TYPE connection show --active | awk -F: -v h="$HOTSPOT" '$2=="802-11-wireless" && $1!=h {print $1; exit}'
+}
+hotspot_up() { nmcli -t -f NAME connection show --active | grep -qx "$HOTSPOT"; }
+stations() { iw dev wlan0 station dump 2>/dev/null | grep -c '^Station'; }
+
+wait_for_wifi() {  # $1 = seconds
+    local _
+    for _ in $(seq 1 "$1"); do
+        [ -n "$(wifi_up)" ] && return 0
+        sleep 1
+    done
+    return 1
+}
+
+start_hotspot() {
+    local _
+    for _ in 1 2 3 4 5; do
+        if nmcli connection up "$HOTSPOT" >/dev/null 2>&1; then
+            echo "No saved Wi-Fi in range: hotspot is up at 192.168.4.1"
+            return 0
+        fi
+        sleep 3
+    done
+    echo "Couldn't start the hotspot" >&2
+    return 1
+}
+
+try_saved_wifi() {  # $1 = seconds; leaves the hotspot down only if it worked
+    local c
+    nmcli connection down "$HOTSPOT" >/dev/null 2>&1
+    while IFS= read -r c; do
+        nmcli --wait 15 connection up "$c" >/dev/null 2>&1 && break
+    done < <(client_wifi)
+    if wait_for_wifi "$1"; then
+        echo "Joined Wi-Fi: $(wifi_up)"
+        return 0
+    fi
+    return 1
+}
+
+rfkill unblock wifi 2>/dev/null || true
+
+if wait_for_wifi "$BOOT_WAIT"; then
+    echo "Joined Wi-Fi: $(wifi_up)"
+fi
+
+idle_since=$(date +%s)
+while true; do
+    if [ -n "$(wifi_up)" ]; then
+        idle_since=$(date +%s)
+    elif ! hotspot_up; then
+        echo "Not on Wi-Fi"
+        start_hotspot
+        idle_since=$(date +%s)
+    elif [ "$(stations)" -gt 0 ]; then
+        idle_since=$(date +%s)
+    elif [ "$RETRY_MIN" -gt 0 ] && [ -n "$(client_wifi)" ] &&
+         [ $(( $(date +%s) - idle_since )) -ge $(( RETRY_MIN * 60 )) ]; then
+        echo "Hotspot idle for $RETRY_MIN min: looking for saved Wi-Fi"
+        try_saved_wifi "$RETRY_WAIT" || start_hotspot
+        idle_since=$(date +%s)
+    fi
+    sleep 15
+done

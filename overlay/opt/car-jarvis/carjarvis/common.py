@@ -1,0 +1,213 @@
+"""Settings, logging and the small HTTP helpers every Car Jarvis service shares."""
+import json
+import logging
+import os
+import re
+import socket
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+CONF_FILE = os.environ.get("JARVIS_CONF", "/etc/car-jarvis/jarvis.conf")
+RUN_DIR = os.environ.get("JARVIS_RUN", "/run/car-jarvis")
+STATE_DIR = os.environ.get("JARVIS_STATE", "/var/lib/car-jarvis")
+MODEL_DIR = os.environ.get("JARVIS_MODELS", "/opt/car-jarvis/models")
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+DEFAULTS = {
+    "ASSISTANT_NAME": "Jarvis",
+    "WAKE_WORD": "hey_jarvis",          # hey_jarvis (openWakeWord) or jarvis (Vosk keyword)
+    "WAKE_THRESHOLD": "0.5",
+    "AUDIO_OUTPUT": "auto",             # auto, usb, bluetooth, or alsa:<pcm name>
+    "USB_SPEAKER": "auto",              # auto, or part of the sound card's name
+    "MIC_DEVICE": "auto",               # auto, or part of the sound card's name
+    "BT_DEVICE": "",                    # car stereo's Bluetooth address, e.g. 00:11:22:33:44:55
+    "VOLUME": "70",
+    "LLM": "auto",                      # off, local, cloud, or auto (cloud when online, else local)
+    "LOCAL_LLM_MODEL": "qwen2.5:1.5b",
+    "CLOUD_LLM_PROVIDER": "anthropic",  # anthropic or openai (any OpenAI-compatible API)
+    "CLOUD_LLM_MODEL": "claude-haiku-5-5",
+    "CLOUD_LLM_API_KEY": "",
+    "CLOUD_LLM_URL": "",
+    "WEATHER_LAT": "",
+    "WEATHER_LON": "",
+    "UNITS": "metric",
+    "WEB_PASSWORD": "",
+    "JELLYFIN_URL": "http://127.0.0.1:8096",
+    "BRAIN_PORT": "8091",
+    "TTS_PORT": "8092",
+    "OUTPUT_PORT": "8093",
+    "WEB_PORT": "80",
+}
+
+
+def load_config(path=CONF_FILE):
+    """Reads KEY=value lines literally (no shell parsing); quotes are optional."""
+    cfg = dict(DEFAULTS)
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"\s*([A-Z0-9_]+)\s*=(.*)$", line.rstrip("\r\n"))
+                if not m:
+                    continue
+                val = m.group(2).strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+                    val = val[1:-1]
+                cfg[m.group(1)] = val
+    except FileNotFoundError:
+        pass
+    return cfg
+
+
+CFG = load_config()
+
+
+def setting(key):
+    return CFG.get(key, DEFAULTS.get(key, ""))
+
+
+def get_logger(name):
+    # journald adds timestamps, so keep lines short.
+    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s", stream=sys.stdout)
+    return logging.getLogger(name)
+
+
+def local_url(port_key, path):
+    return f"http://127.0.0.1:{setting(port_key)}{path}"
+
+
+def http_json(url, data=None, timeout=10, headers=None, method=None):
+    """GET (or POST when data is given) and decode a JSON reply."""
+    body = None if data is None else json.dumps(data).encode()
+    req = urllib.request.Request(url, data=body, method=method)
+    req.add_header("Content-Type", "application/json")
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+    return json.loads(raw) if raw.strip() else {}
+
+
+def try_json(url, data=None, timeout=10):
+    """Like http_json but returns None instead of raising when a service is down."""
+    try:
+        return http_json(url, data, timeout)
+    except (OSError, urllib.error.URLError, ValueError):
+        return None
+
+
+def speak(text, wait=False):
+    """Asks the speech service to say something. Never raises."""
+    return try_json(local_url("TTS_PORT", "/speak"), {"text": text, "wait": wait},
+                    timeout=120 if wait else 5)
+
+
+def write_json_atomic(path, obj):
+    tmp = f"{path}.tmp{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f)
+    os.replace(tmp, path)
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+_online_cache = [0.0, False]
+
+
+def online():
+    """True when the internet is reachable (checked at most every 30 s)."""
+    now = time.monotonic()
+    if now - _online_cache[0] < 30:
+        return _online_cache[1]
+    ok = False
+    for host in ("1.1.1.1", "8.8.8.8"):
+        try:
+            socket.create_connection((host, 53), timeout=1.5).close()
+            ok = True
+            break
+        except OSError:
+            pass
+    _online_cache[:] = [now, ok]
+    return ok
+
+
+class Api:
+    """Tiny JSON router: Api().get("/x")(fn) / .post("/x")(fn); fn(req) -> dict or (code, dict)."""
+
+    def __init__(self):
+        self.routes = {}
+
+    def get(self, path):
+        return self._add("GET", path)
+
+    def post(self, path):
+        return self._add("POST", path)
+
+    def _add(self, method, path):
+        def deco(fn):
+            self.routes[(method, path)] = fn
+            return fn
+        return deco
+
+    def serve(self, port, host="127.0.0.1", before=None):
+        api = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def send(self, code, body, ctype="application/json", extra=None):
+                if not isinstance(body, (bytes, bytearray)):
+                    body = json.dumps(body).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                for k, v in (extra or {}).items():
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def handle_one(self, method):
+                path, _, query = self.path.partition("?")
+                self.query = dict(urllib.parse.parse_qsl(query))
+                if before and not before(self):
+                    return
+                fn = api.routes.get((method, path))
+                if not fn:
+                    return self.send(404, {"error": "not found"})
+                self.body = {}
+                n = int(self.headers.get("Content-Length") or 0)
+                if n:
+                    try:
+                        self.body = json.loads(self.rfile.read(n))
+                    except ValueError:
+                        return self.send(400, {"error": "bad JSON"})
+                try:
+                    out = fn(self)
+                except Exception as e:  # keep the service alive whatever a handler does
+                    logging.getLogger("api").exception("handler failed")
+                    return self.send(500, {"error": str(e)})
+                if out is None:
+                    return  # handler already replied
+                code, out = out if isinstance(out, tuple) else (200, out)
+                self.send(code, out)
+
+            def do_GET(self):
+                self.handle_one("GET")
+
+            def do_POST(self):
+                self.handle_one("POST")
+
+        server = ThreadingHTTPServer((host, int(port)), Handler)
+        server.daemon_threads = True
+        server.serve_forever()

@@ -1,0 +1,12 @@
+[Unit]
+Description=Car Jarvis: keep the car stereo connected over Bluetooth
+After=bluetooth.service bluealsa.service
+Wants=bluetooth.service bluealsa.service
+
+[Service]
+ExecStart=/usr/local/sbin/jarvis-bluetooth
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

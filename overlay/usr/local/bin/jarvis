@@ -1,0 +1,43 @@
+#!/bin/bash
+# Car Jarvis from the command line (handy over SSH).
+#   jarvis ask "what time is it"     run a command and speak the reply
+#   jarvis text "play some music"    run a command without speaking
+#   jarvis say "hello"               speak some text
+#   jarvis status                    services, mic, output, network
+#   jarvis mic-test                  record 4 s, play it back, transcribe it
+#   jarvis speaker-test              play the test sound
+#   jarvis volume 60                 set the volume (0-100)
+#   jarvis logs [service]            follow the logs (default: all Car Jarvis services)
+#   jarvis restart                   restart all Car Jarvis services
+set -euo pipefail
+WEB=http://127.0.0.1:${JARVIS_WEB_PORT:-80}
+TTS=http://127.0.0.1:8092
+SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-stt jarvis-tts jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth"
+auth=()
+pw=$(sed -n 's/^[[:space:]]*WEB_PASSWORD[[:space:]]*=[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' /etc/car-jarvis/jarvis.conf 2>/dev/null | tail -n1 || true)
+[ -n "$pw" ] && auth=(-u "jarvis:$pw")
+post() { curl -fsS "${auth[@]}" -H 'Content-Type: application/json' --data "$2" "$WEB$1"; echo; }
+
+case "${1:-help}" in
+    ask)   post /api/command "$(jq -n --arg t "${*:2}" '{text:$t, speak:true}')" ;;
+    text)  post /api/command "$(jq -n --arg t "${*:2}" '{text:$t, speak:false}')" ;;
+    say)   curl -fsS -H 'Content-Type: application/json' --data "$(jq -n --arg t "${*:2}" '{text:$t, wait:true}')" "$TTS/speak"; echo ;;
+    mic-test)     echo "Recording 4 seconds: speak now..."; post /api/mic-test '{"seconds":4}' | jq . ;;
+    speaker-test) post /api/speaker-test '{}' | jq . ;;
+    volume)       post /api/volume "{\"level\": ${2:?volume 0-100}}" | jq . ;;
+    status)
+        s=$(curl -fsS "${auth[@]}" "$WEB/api/status")
+        jq -r '.services[] | "\(.active)\t\(.name)"' <<<"$s" | column -t
+        echo
+        jq -r '"Mic:      \(.listen.mic // "?") (peak \(.listen.peak_db // "?") dB), wake word \(.listen.wake_word // "?")",
+               "Output:   \(.output.output // "service down") at volume \(.output.volume // "?")",
+               "Network:  \(if .network.hotspot then "own hotspot 192.168.4.1" else ([.network.connections[].name] | join(", ")) end); internet: \(.network.online)",
+               "IPs:      \([.network.ips[] | .ip] | join(", "))",
+               "CPU:      \(.system.cpu_temp_c) C, memory \(.system.memory.used / 1073741824 * 10 | floor / 10) GB used",
+               "Power:    \(.system.throttled.raw // "?") (0x0 = fine)",
+               "Last heard: \(.listen.last_text // "-")"' <<<"$s" ;;
+    logs)    if [ -n "${2:-}" ]; then journalctl -fu "$2"; else
+                 args=(); for s in $SERVICES jellyfin ollama; do args+=(-u "$s"); done; journalctl -f "${args[@]}"; fi ;;
+    restart) sudo systemctl restart $SERVICES; echo "restarted" ;;
+    *) sed -n '2,12s/^# \{0,1\}//p' "$0" ;;
+esac

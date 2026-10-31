@@ -1,0 +1,17 @@
+[Unit]
+Description=Car Jarvis: music player (mpv, controlled by the assistant)
+After=jarvis-output.service
+Wants=jarvis-output.service
+
+[Service]
+User=jarvis
+Group=jarvis
+SupplementaryGroups=audio
+ExecStart=/usr/bin/mpv --config=no --idle=yes --no-video --no-terminal --really-quiet \
+    --input-ipc-server=/run/car-jarvis/mpv.sock --ao=alsa --audio-device=alsa/jarvis_out \
+    --load-unsafe-playlists --cache=yes --demuxer-max-bytes=32MiB --volume=100
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

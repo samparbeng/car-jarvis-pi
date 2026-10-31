@@ -1,0 +1,14 @@
+[Unit]
+Description=Car Jarvis: finish Jellyfin setup and create the assistant's API key
+After=jellyfin.service network.target
+Wants=jellyfin.service
+ConditionPathExists=/etc/car-jarvis/jellyfin-setup.env
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jarvis-jellyfin-setup
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

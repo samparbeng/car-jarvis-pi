@@ -1,0 +1,16 @@
+[Unit]
+Description=Car Jarvis: text-to-speech (Piper)
+After=jarvis-output.service
+Wants=jarvis-output.service
+
+[Service]
+User=jarvis
+Group=jarvis
+SupplementaryGroups=audio bluetooth video systemd-journal
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.tts
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

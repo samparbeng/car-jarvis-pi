@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Jarvis</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1b1d21; --muted:#667085; --line:#e3e6ea;
+          --ok:#1a7f37; --bad:#c62828; --warn:#a15c00; --accent:#2457d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111317; --card:#1b1e24; --text:#e8eaed; --muted:#9aa3ae; --line:#2b3038;
+            --ok:#3fb950; --bad:#f85149; --warn:#d29922; --accent:#6e9bff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:16px; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  h1 { margin:0; font-size:22px; } h2 { margin:0 0 10px; font-size:16px; }
+  main { display:grid; gap:12px; padding:0 16px 24px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+  .muted { color:var(--muted); } .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; } td { padding:4px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  td:last-child { text-align:right; white-space:nowrap; }
+  button { font:inherit; padding:7px 12px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.small { padding:2px 8px; font-size:13px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  input[type=text] { font:inherit; padding:7px 9px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--text); width:100%; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  .meter { height:12px; background:var(--line); border-radius:6px; overflow:hidden; }
+  .meter div { height:100%; width:0; background:var(--ok); transition:width .2s; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; max-height:300px; overflow:auto; background:var(--bg); padding:8px; border-radius:6px; }
+  .out { margin-top:8px; min-height:1.4em; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Car Jarvis</h1>
+  <span class="muted" id="sub">connecting…</span>
+</header>
+<main>
+  <section>
+    <h2>Talk to Jarvis</h2>
+    <input type="text" id="cmd" placeholder="e.g. what time is it, play some music, system status">
+    <div class="row">
+      <button class="primary" onclick="sendCmd(true)">Send and speak</button>
+      <button onclick="sendCmd(false)">Send silently</button>
+    </div>
+    <div class="out" id="cmdOut"></div>
+    <div class="row">
+      <button class="small" onclick="quick('pause')">Pause</button>
+      <button class="small" onclick="quick('resume')">Resume</button>
+      <button class="small" onclick="quick('next')">Next</button>
+      <button class="small" onclick="quick('play some music')">Shuffle music</button>
+    </div>
+    <p class="muted" id="music"></p>
+  </section>
+
+  <section>
+    <h2>Microphone</h2>
+    <div class="muted">Live level <span id="lvl"></span></div>
+    <div class="meter"><div id="meter"></div></div>
+    <p id="heard" class="muted"></p>
+    <div class="row">
+      <button onclick="micTest()" id="micBtn">Record 4 s, play back and transcribe</button>
+    </div>
+    <div class="out" id="micOut"></div>
+  </section>
+
+  <section>
+    <h2>Speaker</h2>
+    <p>Output: <b id="outName">?</b> <span class="muted" id="outMode"></span></p>
+    <div class="row">
+      <span>Volume</span>
+      <input type="range" id="vol" min="0" max="100" style="flex:1" onchange="setVol(this.value)">
+      <span id="volVal"></span>
+    </div>
+    <div class="row"><button onclick="speakerTest()" id="spkBtn">Play test sound</button></div>
+    <div class="out" id="spkOut"></div>
+  </section>
+
+  <section>
+    <h2>Services</h2>
+    <table id="svc"></table>
+    <pre id="log" hidden></pre>
+  </section>
+
+  <section>
+    <h2>Pi</h2>
+    <table id="sys"></table>
+    <p class="muted" id="links"></p>
+  </section>
+
+  <section>
+    <h2>Bluetooth (car stereo)</h2>
+    <p id="bt" class="muted"></p>
+    <p class="muted">Put the car stereo in pairing mode, then scan.</p>
+    <div class="row">
+      <button onclick="btScan()" id="btBtn">Scan (12 s)</button>
+      <button onclick="btForget()">Forget device</button>
+    </div>
+    <table id="btList"></table>
+    <div class="out" id="btOut"></div>
+  </section>
+
+  <section>
+    <h2>Recent commands</h2>
+    <table id="hist"></table>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function busy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
+const gb = b => (b / 2**30).toFixed(1) + " GB";
+const dur = s => { const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
+  return (d ? d + "d " : "") + h + "h " + m + "m"; };
+let volDragging = false;
+
+async function refresh() {
+  let s;
+  try { s = await api("/api/status"); } catch (e) { $("sub").textContent = "can't reach the Pi: " + e.message; return; }
+  const sys = s.system, net = s.network;
+  $("sub").textContent = `${sys.hostname} · ${sys.time}`;
+  $("svc").innerHTML = s.services.map(x => {
+    const cls = x.active === "active" ? "ok" : (x.enabled === "enabled" ? "bad" : "muted");
+    return `<tr><td><span class="dot" style="background:currentColor" ></span><span class="${cls}">${esc(x.name)}</span></td>
+      <td><span class="muted">${esc(x.active)}</span>
+      <button class="small" onclick="logs('${x.name}')">log</button>
+      <button class="small" onclick="restart('${x.name}', this)">restart</button></td></tr>`;
+  }).join("");
+  const th = sys.throttled || {};
+  const power = th.undervoltage_now ? '<span class="bad">UNDER-VOLTAGE NOW</span>' :
+    th.undervoltage_since_boot ? '<span class="warn">under-voltage seen since boot</span>' : '<span class="ok">ok</span>';
+  const rows = [
+    ["Network", net.hotspot ? "own hotspot (192.168.4.1)" : (net.connections.map(c => c.name).join(", ") || "none")],
+    ["IP addresses", net.ips.map(i => `${i.ip} (${i.dev})`).join(", ") || "none"],
+    ["Internet", net.online ? '<span class="ok">online</span>' : '<span class="warn">offline</span>'],
+    ["CPU temperature", sys.cpu_temp_c == null ? "?" : sys.cpu_temp_c + " °C"],
+    ["Memory", `${gb(sys.memory.used)} of ${gb(sys.memory.total)}`],
+    ["Disk", `${gb(sys.disk.used)} of ${gb(sys.disk.total)}`],
+    ["Power", th.raw ? power : "?"],
+    ["Clock", sys.clock_synced ? '<span class="ok">synced</span>' : '<span class="warn">not synced</span>'],
+    ["Uptime", dur(sys.uptime_s)],
+    ["Wake word", esc(s.settings.WAKE_WORD)],
+    ["AI for questions", esc(s.settings.LLM) + (s.settings.LLM !== "off" ? " (" + esc(s.settings.LOCAL_LLM_MODEL) + ")" : "")],
+  ];
+  $("sys").innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+  $("links").innerHTML = `Jellyfin: <a href="${esc(s.jellyfin_url)}">${esc(s.jellyfin_url)}</a>`;
+
+  const L = s.listen || {};
+  const level = Math.max(0, Math.min(100, ((L.peak_db ?? -90) + 60) / 60 * 100));
+  $("meter").style.width = level + "%";
+  $("lvl").textContent = L.mic === "ok" ? `${L.peak_db} dB peak` : `(${L.mic || "not running"})`;
+  $("heard").innerHTML = L.state === "listening" ? `<b>Listening…</b> ${esc(L.partial)}` :
+    (L.last_text ? `Last heard: “${esc(L.last_text)}”` : "Say “Hey Jarvis” to test the wake word.");
+
+  const o = s.output;
+  $("outName").textContent = o ? o.output : "audio output service down";
+  $("outMode").textContent = o ? `(mode: ${o.mode})` : "";
+  if (o && !volDragging) { $("vol").value = o.volume; $("volVal").textContent = o.volume + (o.muted ? " (muted)" : ""); }
+
+  const b = s.brain;
+  $("music").textContent = b && b.music.title ? (b.music.playing ? "▶ " : "⏸ ") + b.music.title : "";
+  $("hist").innerHTML = b ? b.history.map(h => `<tr><td>“${esc(h.text)}”<br><span class="muted">${esc(h.reply)}</span></td>
+    <td class="muted">${esc(h.source)}<br>${new Date(h.time*1000).toLocaleTimeString()}</td></tr>`).join("") : "";
+  $("bt").innerHTML = s.bluetooth.device ? `Device ${esc(s.bluetooth.device)}: ` +
+    (s.bluetooth.connected ? '<span class="ok">connected</span>' : '<span class="warn">not connected</span>') : "No car stereo paired.";
+}
+
+async function sendCmd(speak) {
+  const text = $("cmd").value.trim(); if (!text) return;
+  $("cmdOut").textContent = "…";
+  try { const r = await api("/api/command", {text, speak}); $("cmdOut").innerHTML = `<b>${esc(r.intent)}</b>: ${esc(r.reply || "(done)")}`; }
+  catch (e) { $("cmdOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+  refresh();
+}
+function quick(t) { $("cmd").value = t; sendCmd(false); }
+$("cmd").addEventListener("keydown", e => { if (e.key === "Enter") sendCmd(true); });
+
+function micTest() { busy($("micBtn"), async () => {
+  $("micOut").textContent = "Recording… speak now";
+  try { const r = await api("/api/mic-test", {seconds: 4});
+    $("micOut").innerHTML = `Peak ${r.peak_db} dB, average ${r.rms_db} dB: <b>${esc(r.verdict)}</b><br>Heard: “${esc(r.text ?? "(speech recognition not running)")}”`; }
+  catch (e) { $("micOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; } }); }
+function speakerTest() { busy($("spkBtn"), async () => {
+  $("spkOut").textContent = "Playing…";
+  try { const r = await api("/api/speaker-test", {}); $("spkOut").textContent = "Played on " + (r.output ? r.output.output : "?") + ". Did you hear it?"; }
+  catch (e) { $("spkOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; } }); }
+$("vol").addEventListener("input", e => { volDragging = true; $("volVal").textContent = e.target.value; });
+async function setVol(v) { volDragging = false; try { await api("/api/volume", {level: +v}); } catch (e) { alert(e.message); } }
+async function restart(name, btn) { await busy(btn, async () => { try { await api("/api/restart", {service: name}); } catch (e) { alert(e.message); } }); refresh(); }
+async function logs(name) { const l = $("log"); try { const r = await api("/api/logs?service=" + name); l.textContent = name + "\n\n" + r.log; } catch (e) { l.textContent = e.message; } l.hidden = false; }
+function btScan() { busy($("btBtn"), async () => {
+  $("btOut").textContent = "Scanning…";
+  try { const r = await api("/api/bt/scan", {});
+    $("btOut").textContent = r.devices.length ? "" : "Nothing found.";
+    $("btList").innerHTML = r.devices.map(d => `<tr><td>${esc(d.name)}<br><span class="muted">${esc(d.mac)}</span></td>
+      <td><button class="small" onclick="btConnect('${esc(d.mac)}', this)">pair</button></td></tr>`).join(""); }
+  catch (e) { $("btOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; } }); }
+function btConnect(mac, btn) { busy(btn, async () => {
+  $("btOut").textContent = "Pairing… accept on the car screen if it asks.";
+  try { const r = await api("/api/bt/connect", {mac}); $("btOut").textContent = r.connected ? "Connected." : "Not connected yet: " + r.log.join(" | "); }
+  catch (e) { $("btOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; } refresh(); }); }
+async function btForget() { if (confirm("Forget the paired car stereo?")) { await api("/api/bt/forget", {}); refresh(); } }
+
+refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

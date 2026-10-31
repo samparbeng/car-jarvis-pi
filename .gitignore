@@ -1,0 +1,5 @@
+# Real settings (passwords) stay on your computer and the Pi.
+/car-jarvis.conf
+/downloads/
+/work/
+__pycache__/

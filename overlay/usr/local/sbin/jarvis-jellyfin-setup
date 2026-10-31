@@ -1,0 +1,74 @@
+#!/bin/bash
+# Finishes Jellyfin's setup wizard, creates the admin account and the Music
+# library, and creates an API key for the voice assistant
+# (/var/lib/car-jarvis/jellyfin.env). Safe to run again: it skips what's done.
+# Reads JELLYFIN_USER / JELLYFIN_PASSWORD from /etc/car-jarvis/jellyfin-setup.env,
+# which it deletes once everything works.
+set -euo pipefail
+
+ENV_FILE=${ENV_FILE:-/etc/car-jarvis/jellyfin-setup.env}
+KEY_FILE=${KEY_FILE:-/var/lib/car-jarvis/jellyfin.env}
+JF=${JF:-http://127.0.0.1:8096}
+MUSIC_DIR=${MUSIC_DIR:-/srv/media/music}
+COUNTRY=${COUNTRY:-US}
+AUTH='MediaBrowser Client="car-jarvis-setup", Device="pi", DeviceId="car-jarvis-setup", Version="1.0"'
+TOKEN=""
+
+if [ -s "$KEY_FILE" ] && [ ! -f "$ENV_FILE" ]; then
+    echo "Jellyfin is already set up"
+    exit 0
+fi
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+
+api() {  # api METHOD PATH [JSON]
+    local method=$1 path=$2 body=${3:-}
+    local args=(-fsS --retry 20 --retry-delay 5 --retry-all-errors -X "$method"
+                -H "Authorization: $AUTH${TOKEN:+, Token=\"$TOKEN\"}" -H "Content-Type: application/json")
+    [ -n "$body" ] && args+=(--data "$body")
+    curl "${args[@]}" "$JF$path"
+}
+
+echo "Waiting for Jellyfin to start..."
+# While starting, Jellyfin can answer with a placeholder page, so wait for real JSON.
+for _ in $(seq 1 120); do
+    curl -fsS "$JF/System/Info/Public" 2>/dev/null | jq -e '.Version != null' >/dev/null 2>&1 && break
+    sleep 5
+done
+sleep 10  # it answers that before its API is fully ready
+
+if [ "$(api GET /System/Info/Public | jq -r .StartupWizardCompleted)" != "true" ]; then
+    echo "Running Jellyfin's setup wizard"
+    api POST /Startup/Configuration \
+        "$(jq -n --arg c "$COUNTRY" '{UICulture:"en-US", MetadataCountryCode:$c, PreferredMetadataLanguage:"en"}')"
+    api GET /Startup/User >/dev/null  # the wizard needs this before it accepts the user
+    api POST /Startup/User "$(jq -n --arg n "$JELLYFIN_USER" --arg p "$JELLYFIN_PASSWORD" '{Name:$n, Password:$p}')"
+    api POST /Startup/RemoteAccess '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}'
+    api POST /Startup/Complete
+fi
+
+LOGIN=$(api POST /Users/AuthenticateByName \
+    "$(jq -n --arg n "$JELLYFIN_USER" --arg p "$JELLYFIN_PASSWORD" '{Username:$n, Pw:$p}')")
+TOKEN=$(jq -r .AccessToken <<<"$LOGIN")
+USER_ID=$(jq -r .User.Id <<<"$LOGIN")
+
+if ! api GET /Library/VirtualFolders | jq -e --arg d "$MUSIC_DIR" 'any(.[]; .Locations | index($d))' >/dev/null; then
+    echo "Adding the Music library at $MUSIC_DIR"
+    api POST "/Library/VirtualFolders?name=Music&collectionType=music&refreshLibrary=true" \
+        "$(jq -n --arg d "$MUSIC_DIR" '{LibraryOptions:{EnableRealtimeMonitor:true, PathInfos:[{Path:$d}]}}')"
+fi
+
+KEY=$(api GET /Auth/Keys | jq -r '[.Items[] | select(.AppName=="car-jarvis")][0].AccessToken // empty')
+if [ -z "$KEY" ]; then
+    echo "Creating an API key for the voice assistant"
+    api POST "/Auth/Keys?app=car-jarvis"
+    KEY=$(api GET /Auth/Keys | jq -r '[.Items[] | select(.AppName=="car-jarvis")][0].AccessToken // empty')
+fi
+[ -n "$KEY" ] || { echo "Couldn't create a Jellyfin API key" >&2; exit 1; }
+
+umask 077
+printf 'JELLYFIN_API_KEY=%s\nJELLYFIN_USER_ID=%s\n' "$KEY" "$USER_ID" > "$KEY_FILE.tmp"
+chown jarvis:jarvis "$KEY_FILE.tmp"
+mv "$KEY_FILE.tmp" "$KEY_FILE"
+rm -f "$ENV_FILE"
+echo "Jellyfin is ready (user $JELLYFIN_USER, Music library at $MUSIC_DIR)"

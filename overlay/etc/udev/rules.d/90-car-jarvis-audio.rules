@@ -1,0 +1,2 @@
+# A sound card was plugged in or removed: re-detect the mic.
+SUBSYSTEM=="sound", KERNEL=="card*", ACTION=="add|remove", RUN+="/usr/bin/systemctl --no-block restart jarvis-audio-setup.service"

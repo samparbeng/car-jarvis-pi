@@ -1,0 +1,17 @@
+[Unit]
+Description=Car Jarvis: microphone and wake word
+After=jarvis-stt.service jarvis-brain.service jarvis-audio-setup.service
+Wants=jarvis-stt.service jarvis-brain.service jarvis-audio-setup.service
+
+[Service]
+User=jarvis
+Group=jarvis
+SupplementaryGroups=audio bluetooth video systemd-journal
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.listen
+Restart=always
+RestartSec=3
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

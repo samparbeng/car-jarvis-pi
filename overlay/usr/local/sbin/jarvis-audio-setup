@@ -1,0 +1,99 @@
+#!/usr/bin/python3
+"""Writes /etc/asound.conf for Car Jarvis. Runs at boot and whenever a sound
+card is plugged in (udev), then restarts the services that use the mic.
+
+  jarvis_out  everything plays here: a mixer (dmix) on the ALSA loopback card;
+              jarvis-output copies the loopback to the USB speaker or Bluetooth
+  jarvis_in   the USB mic, shareable (dsnoop) so the web mic test works while
+              the wake word listener runs
+  jarvis_bt   the connected Bluetooth audio device (bluealsa)
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+
+CONF = "/etc/car-jarvis/jarvis.conf"
+OUT = "/etc/asound.conf"
+
+
+def setting(key, default):
+    try:
+        for line in open(CONF):
+            m = re.match(r"\s*%s\s*=\s*\"?([^\"]*)\"?\s*$" % key, line.rstrip("\r\n"))
+            if m:
+                return m.group(1).strip()
+    except OSError:
+        pass
+    return default
+
+
+def usb_capture_cards():
+    cards = []
+    text = open("/proc/asound/cards").read()
+    for m in re.finditer(r"^\s*(\d+)\s+\[(\S+)\s*\]:\s*(\S+)\s+-\s+(.*)$", text, re.M):
+        idx, cid, driver, name = m.groups()
+        if driver == "USB-Audio" and glob.glob(f"/proc/asound/card{idx}/pcm*c"):
+            cards.append((idx, cid, name.strip()))
+    return cards
+
+
+def capture_format(idx):
+    """(rate, channels) the mic supports, from the USB stream description."""
+    try:
+        text = open(f"/proc/asound/card{idx}/stream0").read()
+    except OSError:
+        return 48000, 1
+    cap = text.split("Capture:", 1)[-1]
+    rates = [int(r) for r in re.findall(r"\d{4,6}", " ".join(re.findall(r"Rates:\s*(.*)", cap)))]
+    ch = re.findall(r"Channels:\s*(\d+)", cap)
+    rate = next((r for r in (48000, 16000, 44100, 32000) if r in rates), rates[0] if rates else 48000)
+    return rate, int(ch[0]) if ch else 1
+
+
+def main():
+    want = setting("MIC_DEVICE", "auto").lower()
+    mic = next((c for c in usb_capture_cards()
+                if want in ("", "auto") or want in c[1].lower() or want in c[2].lower()), None)
+    parts = ["# Written by jarvis-audio-setup at boot; edits are overwritten.\n",
+             """pcm.jarvis_mix {
+    type dmix
+    ipc_key 5977
+    ipc_perm 0666
+    slave { pcm "hw:Loopback,0,0" rate 48000 channels 2 format S16_LE period_size 1024 buffer_size 8192 }
+}
+pcm.jarvis_out { type plug slave.pcm "jarvis_mix" }
+pcm.jarvis_bt { type plug slave.pcm "bluealsa:DEV=00:00:00:00:00:00,PROFILE=a2dp" }
+pcm.!default { type plug slave.pcm "jarvis_mix" }
+"""]
+    if mic:
+        idx, cid, name = mic
+        rate, ch = capture_format(idx)
+        parts.append(f"""# Mic: {name}
+pcm.jarvis_snoop {{
+    type dsnoop
+    ipc_key 5978
+    ipc_perm 0666
+    slave {{ pcm "hw:CARD={cid},DEV=0" rate {rate} channels {ch} }}
+}}
+pcm.jarvis_in {{ type plug slave.pcm "jarvis_snoop" }}
+""")
+        print(f"mic: {name} ({cid}, {rate} Hz, {ch} ch)")
+    else:
+        # A card that doesn't exist, so recording fails loudly instead of returning silence.
+        parts.append("# No USB mic found\npcm.jarvis_in { type hw card \"NoUsbMicFound\" }\n")
+        print("mic: none found")
+    new = "".join(parts)
+    old = open(OUT).read() if os.path.exists(OUT) else ""
+    if new != old:
+        with open(OUT, "w") as f:
+            f.write(new)
+        print(f"wrote {OUT}")
+        if "--no-restart" not in sys.argv:
+            subprocess.run(["systemctl", "try-restart", "jarvis-listen.service"])
+    # jarvis-output notices a new or removed speaker by itself within a few seconds.
+
+
+if __name__ == "__main__":
+    main()

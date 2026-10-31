@@ -1,0 +1,12 @@
+[Unit]
+Description=Car Jarvis: detect the USB mic and write /etc/asound.conf
+After=systemd-modules-load.service sound.target
+Before=jarvis-output.service jarvis-listen.service jarvis-stt.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jarvis-audio-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

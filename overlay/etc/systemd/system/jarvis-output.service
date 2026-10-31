@@ -1,0 +1,16 @@
+[Unit]
+Description=Car Jarvis: sound output and volume (USB or Bluetooth)
+After=jarvis-audio-setup.service bluealsa.service
+Wants=jarvis-audio-setup.service bluealsa.service
+
+[Service]
+User=jarvis
+Group=jarvis
+SupplementaryGroups=audio bluetooth video systemd-journal
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.output
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

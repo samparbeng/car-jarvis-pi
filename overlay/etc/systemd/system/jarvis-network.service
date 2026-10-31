@@ -1,0 +1,12 @@
+[Unit]
+Description=Car Jarvis: join saved Wi-Fi or start the fallback hotspot
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+ExecStart=/usr/local/sbin/jarvis-network
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Keeps the paired car stereo connected over Bluetooth (A2DP audio).
+# The device comes from the web page (/var/lib/car-jarvis/bt_device) or
+# BT_DEVICE in /etc/car-jarvis/jarvis.conf.
+
+CONF=/etc/car-jarvis/jarvis.conf
+BT_FILE=/var/lib/car-jarvis/bt_device
+
+device() {
+    local mac=""
+    [ -s "$BT_FILE" ] && mac=$(tr -d '[:space:]' < "$BT_FILE")
+    [ -z "$mac" ] && mac=$(sed -n 's/^[[:space:]]*BT_DEVICE[[:space:]]*=[[:space:]]*"\{0,1\}\([0-9A-Fa-f:]*\)"\{0,1\}.*/\1/p' "$CONF" 2>/dev/null | tail -n1)
+    echo "${mac^^}"
+}
+
+rfkill unblock bluetooth 2>/dev/null || true
+for _ in $(seq 1 20); do
+    bluetoothctl power on 2>/dev/null | grep -q succeeded && break
+    sleep 2
+done
+
+was=""
+while true; do
+    mac=$(device)
+    if [ -n "$mac" ]; then
+        if bluetoothctl info "$mac" 2>/dev/null | grep -q "Connected: yes"; then
+            [ "$was" != "$mac" ] && echo "Connected to $mac" && was=$mac
+        else
+            was=""
+            bluetoothctl --timeout 15 connect "$mac" >/dev/null 2>&1 && echo "Connected to $mac"
+        fi
+    fi
+    sleep 20
+done

@@ -1,0 +1,93 @@
+# Car Jarvis settings. Copy this file to car-jarvis.conf, fill it in, then run
+# setup.sh on the Pi. car-jarvis.conf holds passwords: don't share or commit it.
+#
+# Your Wi-Fi, user name, password and SSH are set in Raspberry Pi Imager when
+# you flash the card (see README), not here.
+#
+# After setup, the live copy is /etc/car-jarvis/jarvis.conf on the Pi. Edit it
+# there and run "jarvis restart" to apply most changes; rerun setup.sh for
+# the hotspot, hostname and Jellyfin settings.
+
+# ---- The Pi ----
+# Name on the network: the Pi is reachable as <name>.local. Use the same name
+# you typed in Raspberry Pi Imager.
+PI_HOSTNAME=car-jarvis
+# Time zone (e.g. Europe/London, America/New_York). Empty = keep Imager's.
+TIMEZONE=
+# Two-letter Wi-Fi country code (e.g. GB, US, GH). Empty = keep Imager's.
+WIFI_COUNTRY=
+
+# ---- Fallback hotspot ----
+# When none of your saved Wi-Fi networks is in range (e.g. in the car), the Pi
+# starts this hotspot. Join it and open http://192.168.4.1 (or car-jarvis.local).
+HOTSPOT_SSID=Car-Jarvis
+# At least 8 characters.
+HOTSPOT_PASSWORD=
+# While nobody is connected to the hotspot, look for your saved Wi-Fi again
+# every this many minutes (the hotspot drops for ~40 s each time). 0 = never.
+HOTSPOT_RETRY_MINUTES=5
+
+# ---- A second Wi-Fi network (optional) ----
+# Imager only saves one network. Put your phone's hotspot here, for example,
+# so the Pi gets internet in the car when your phone shares it.
+WIFI2_SSID=
+WIFI2_PASSWORD=
+
+# ---- Jellyfin (music server) ----
+# The account you sign in to Jellyfin with (web page or the Jellyfin app).
+JELLYFIN_USER=jarvis
+JELLYFIN_PASSWORD=
+# Optional: also share the media folder on the network (Windows: \\car-jarvis.local\Media).
+# Sign in with your Pi user name and this password. Empty = no network share.
+SAMBA_PASSWORD=
+
+# ---- Voice ----
+ASSISTANT_NAME=Jarvis
+# hey_jarvis: say "Hey Jarvis" (openWakeWord; fewer false triggers, recommended)
+# jarvis:     say just "Jarvis" (Vosk keyword spotting; uses more CPU, more false triggers)
+WAKE_WORD=hey_jarvis
+# 0.3 = triggers more easily (noisy car, quiet mic), 0.7 = fewer false triggers.
+WAKE_THRESHOLD=0.5
+
+# ---- Audio ----
+# Where sound goes:
+#   auto       the car stereo over Bluetooth when connected, otherwise a USB speaker
+#   usb        a USB speaker, or a USB-to-3.5 mm adapter into the car's AUX input
+#   bluetooth  the car stereo over Bluetooth only
+#   alsa:NAME  any other ALSA device (e.g. an I2S DAC HAT: alsa:plughw:CARD=sndrpihifiberry)
+# The Pi 5 has no 3.5 mm headphone jack: for AUX use a USB-to-3.5 mm adapter (usb).
+AUDIO_OUTPUT=auto
+# Which USB sound card is the speaker / mic: auto, or part of its name as shown by
+# "aplay -l" / "arecord -l". setup.sh detects them and writes the names here.
+USB_SPEAKER=auto
+MIC_DEVICE=auto
+# Car stereo's Bluetooth address (or pair it from the status page instead).
+BT_DEVICE=
+# Starting volume, 0-100.
+VOLUME=70
+
+# ---- Answers to open questions ("who wrote Hamlet?") ----
+# off:   only built-in commands
+# local: a small AI model on the Pi (works offline; a few seconds per answer)
+# cloud: a cloud AI (needs internet and an API key below)
+# auto:  cloud when online and a key is set, otherwise local
+LLM=auto
+# Local model (downloaded by setup, ~1 GB). Faster but simpler: qwen2.5:0.5b
+LOCAL_LLM_MODEL=qwen2.5:1.5b
+# Cloud AI (optional). anthropic, or openai for any OpenAI-compatible API (set CLOUD_LLM_URL).
+CLOUD_LLM_PROVIDER=anthropic
+CLOUD_LLM_MODEL=claude-haiku-5-5
+CLOUD_LLM_API_KEY=
+CLOUD_LLM_URL=
+
+# ---- Weather (optional, needs internet) ----
+# Your usual location, e.g. 5.6037 and -0.1870 for Accra. Uses open-meteo.com (no key).
+WEATHER_LAT=
+WEATHER_LON=
+# metric or imperial
+UNITS=metric
+
+# ---- Status page ----
+# Empty = open to anyone on the same network. Set a password to require a login
+# (user name: jarvis).
+WEB_PASSWORD=

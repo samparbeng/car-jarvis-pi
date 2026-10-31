@@ -1,0 +1,16 @@
+[Unit]
+Description=Car Jarvis: assistant and voice commands
+After=jarvis-tts.service jarvis-player.service jellyfin.service
+Wants=jarvis-tts.service jarvis-player.service jellyfin.service
+
+[Service]
+User=jarvis
+Group=jarvis
+SupplementaryGroups=audio bluetooth video systemd-journal
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.brain
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
