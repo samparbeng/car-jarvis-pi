@@ -31,7 +31,7 @@ case "${1:-help}" in
         echo
         jq -r '"Mic:      \(.listen.mic // "?") (peak \(.listen.peak_db // "?") dB), wake word \(.listen.wake_word // "?")",
                "Output:   \(.output.output // "service down") at volume \(.output.volume // "?")",
-               "Network:  \(if .network.hotspot then "own hotspot 192.168.4.1" else ([.network.connections[].name] | join(", ")) end); internet: \(.network.online)",
+               "Network:  \(if .network.hotspot then "own hotspot 192.168.4.1" else ([.network.connections[] | .label // .name] | join(", ")) end); internet: \(.network.online)",
                "IPs:      \([.network.ips[] | .ip] | join(", "))",
                "CPU:      \(.system.cpu_temp_c) C, memory \(.system.memory.used / 1073741824 * 10 | floor / 10) GB used",
                "Power:    \(.system.throttled.raw // "?") (0x0 = fine)",

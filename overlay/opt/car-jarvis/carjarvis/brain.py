@@ -313,7 +313,7 @@ def status(m, text):
     if net["hotspot"]:
         parts.append("I'm running my own Wi-Fi hotspot.")
     elif net["connections"]:
-        parts.append(f"Connected to {net['connections'][0]['name']}.")
+        parts.append(f"Connected to {net['connections'][0]['label']}.")
     return " ".join(parts)
 
 
@@ -322,7 +322,7 @@ def status(m, text):
 def network(m, text):
     net = system.network()
     ips = [i["ip"] for i in net["ips"]]
-    where = "my own hotspot" if net["hotspot"] else (net["connections"][0]["name"] if net["connections"] else "no network")
+    where = "my own hotspot" if net["hotspot"] else (net["connections"][0]["label"] if net["connections"] else "no network")
     reply = f"I'm on {where}"
     if ips:
         reply += f", address {ips[0].replace('.', ' dot ')}"

@@ -140,7 +140,7 @@ async function refresh() {
   const power = th.undervoltage_now ? '<span class="bad">UNDER-VOLTAGE NOW</span>' :
     th.undervoltage_since_boot ? '<span class="warn">under-voltage seen since boot</span>' : '<span class="ok">ok</span>';
   const rows = [
-    ["Network", net.hotspot ? "own hotspot (192.168.4.1)" : (net.connections.map(c => c.name).join(", ") || "none")],
+    ["Network", net.hotspot ? "own hotspot (192.168.4.1)" : (net.connections.map(c => c.label || c.name).join(", ") || "none")],
     ["IP addresses", net.ips.map(i => `${i.ip} (${i.dev})`).join(", ") || "none"],
     ["Internet", net.online ? '<span class="ok">online</span>' : '<span class="warn">offline</span>'],
     ["CPU temperature", sys.cpu_temp_c == null ? "?" : sys.cpu_temp_c + " °C"],

@@ -66,6 +66,12 @@ def network():
         parts = line.split(":")
         if len(parts) >= 3 and parts[2] != "lo":
             active.append({"name": parts[0], "type": parts[1], "device": parts[2]})
+    for c in active:
+        # Saved connections have IDs like "jarvis-wifi"; people know their network by its SSID.
+        c["label"] = c["name"]
+        if c["type"] == "802-11-wireless":
+            ssid = run("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", c["name"]).strip()
+            c["label"] = ssid.replace("\\:", ":") or c["name"]
     ips = re.findall(r"^\d+:\s+(\S+)\s+inet\s+([\d.]+)", run("ip", "-4", "-o", "addr"), re.M)
     hotspot = any(c["name"] == "jarvis-hotspot" for c in active)
     return {"connections": active, "ips": [{"dev": d, "ip": ip} for d, ip in ips if d != "lo"],

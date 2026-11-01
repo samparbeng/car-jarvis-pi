@@ -27,7 +27,7 @@ There are two ways to install it. Both end with the same Pi, where every service
 
 ## What you need
 
-- Raspberry Pi 5 (4 GB) and a microSD card of **32 GB or more** (A2 class recommended).
+- Raspberry Pi 5 (4 GB) and a microSD card: **32 GB recommended** (16 GB is the minimum; A2 class is faster).
 - A **USB microphone** (a USB conference mic or USB webcam mic works well in a car).
 - Sound out, one of:
   - a **USB speaker**,
@@ -67,16 +67,16 @@ It takes **30–60 minutes** the first time; later builds reuse the downloads in
 2. sets up your login, SSH key, Wi-Fi, hotspot, hostname, time zone, locale and keyboard (what Imager's customisation would do),
 3. runs `setup.sh` inside the image under ARM emulation, installing Jellyfin, the voice assistant, Ollama with the local AI model, and all the services,
 4. checks the result (services enabled at boot, Python voice libraries load, the wake-word model runs, Ollama sees the AI model) and writes `output\car-jarvis-build-report.txt`,
-5. shrinks the image to about 7 GB: `output\car-jarvis.img`, with `car-jarvis.img.sha256` and the full log `output\build.log`.
+5. shrinks the image to about 5.6 GB: `output\car-jarvis.img`, with `car-jarvis.img.sha256` and the full log `output\build.log`.
 
 Only one build can run at a time. If it stops, run it again; downloads are kept. To build with another settings file: `.\build.ps1 -Config other.conf`.
 
 ## 3. Flash it and start the Pi
 
-1. Open Raspberry Pi Imager. **Device:** Raspberry Pi 5. **Operating system:** scroll down to **Use custom** and pick `output\car-jarvis.img`. **Storage:** your SD card (16 GB or more; 32 GB recommended).
-2. When Imager asks about **OS customisation, choose No**: everything is already in the image, and Imager's settings would override it.
+1. Open Raspberry Pi Imager. **Device:** Raspberry Pi 5. **Operating system:** scroll down to **Use custom** and pick `output\car-jarvis.img`. **Storage:** your SD card.
+2. When Imager asks about **OS customisation, choose No**: everything is already in the image (and the image doesn't read Imager's settings, so they'd do nothing).
 3. Write the card, put it in the Pi, plug in the USB mic and speaker, and power it.
-4. Wait **3–5 minutes**. The first boot grows the file system to fill the card, makes the Pi's own SSH keys, and finishes Jellyfin's setup. Then you hear a chime and **"Car Jarvis is set up and ready…"**, with the network it joined.
+4. Wait **3–5 minutes**. The first boot grows the file system to fill the card (it may reboot once for this), makes the Pi's own SSH keys, and finishes Jellyfin's setup. Then you hear a chime and **"Car Jarvis is set up and ready…"**, with the network it joined.
 5. Open `http://car-jarvis.local/` on a phone or laptop on the same Wi-Fi, or `ssh <PI_USER>@car-jarvis.local`.
 
 Every later boot ends with a short "Jarvis ready" (set `ANNOUNCE_READY=no` to turn it off). A boot report is in `/var/log/car-jarvis-boot.log`. The project folder with your settings is in `~/car-jarvis-pi` on the Pi; to change Wi-Fi or other settings later, edit `~/car-jarvis-pi/car-jarvis.conf` and run `sudo bash ~/car-jarvis-pi/setup.sh`.
@@ -85,7 +85,7 @@ Then [test the mic and speaker](#test-the-mic-and-speaker) and go through the [h
 
 ## Alternative: install over SSH
 
-Use this instead of building an image if you'd rather install on a Pi directly. Fill in `car-jarvis.conf` as above. You can leave `PI_USER`, `PI_PASSWORD`, `SSH_PUBLIC_KEY` and `WIFI_SSID` empty: Imager sets those.
+Use this instead of building an image if you'd rather install on a Pi directly. Fill in `car-jarvis.conf` as above. `PI_USER`, `PI_PASSWORD`, `SSH_PUBLIC_KEY` and `WIFI_SSID` aren't used here (Imager sets them; leave `WIFI_SSID` empty unless you want to add another network). `TIMEZONE` and `WIFI_COUNTRY` *are* applied by setup and replace what you chose in Imager, so set them to yours or leave them empty.
 
 ### Flash the SD card with Raspberry Pi Imager
 
@@ -113,7 +113,7 @@ Use this instead of building an image if you'd rather install on a Pi directly. 
 ### First boot and SSH
 
 1. Put the card in the Pi and power it. Nothing else needs plugging in yet (you can plug in the USB mic and speaker now or later).
-2. Wait about **2 minutes**: the first boot expands the file system and reboots once.
+2. Wait about **2–3 minutes**: the first boot expands the file system (it may reboot once).
 3. On the PC, in PowerShell:
 
    ```bash
@@ -251,7 +251,7 @@ Over SSH instead: `bluetoothctl`, then `scan on`, `pair XX:XX:…`, `trust XX:XX
 
 ## Headless checklist
 
-Check each over SSH after setup and after a reboot (`sudo reboot`, wait a minute, reconnect):
+Check each over SSH after the first boot (image) or after setup (SSH route), and again after a reboot (`sudo reboot`, wait a minute, reconnect):
 
 | Check | Command | Expected |
 |---|---|---|
@@ -259,11 +259,11 @@ Check each over SSH after setup and after a reboot (`sudo reboot`, wait a minute
 | Reachable by name | from the PC: `ping car-jarvis.local` | replies |
 | SSH starts at boot | `systemctl is-enabled ssh` | `enabled` |
 | Time zone and locale | `timedatectl; locale` | your time zone and locale |
-| On Wi-Fi | `nmcli -t -f NAME,DEVICE connection show --active` | your Wi-Fi on `wlan0` |
+| On Wi-Fi | `nmcli -t -f NAME,DEVICE connection show --active` | a Wi-Fi connection on `wlan0` (`jarvis-wifi` with the built image, your network's name with Imager); `jarvis status` shows the network's real name |
 | Hotspot is ready | `nmcli connection show jarvis-hotspot \| grep ssid` | your `HOTSPOT_SSID` |
-| All services up | `jarvis status` | every line `active` (ollama only if the AI is on) |
+| All services up | `jarvis status` | every line `active`, except `smbd` (only with `SAMBA_PASSWORD`) and `ollama` (only if the AI is on) |
 | Services start with nobody logged in | `systemctl list-unit-files 'jarvis-*' jellyfin.service ollama.service` | `enabled` |
-| Mic detected | `arecord -l; grep MIC_DEVICE /etc/car-jarvis/jarvis.conf` | your USB mic |
+| Mic detected | `arecord -l; grep '^# Mic' /etc/asound.conf` | your USB mic (in both) |
 | Speaker detected | `aplay -l; curl -s localhost:8093/state` | `"output": "USB: …"` or `"Bluetooth"` |
 | Speaker works | `jarvis speaker-test` | you hear a chime and a sentence |
 | Mic works | `jarvis mic-test` | `"verdict": "good"` and your words |
@@ -271,7 +271,7 @@ Check each over SSH after setup and after a reboot (`sudo reboot`, wait a minute
 | Whole chain | say "Hey Jarvis, what time is it?" | it answers |
 | Jellyfin | `curl -s localhost:8096/System/Info/Public` | JSON with `"StartupWizardCompleted":true` |
 | Assistant ↔ Jellyfin | `jarvis text "how many songs do I have"` | a number |
-| Status page | open `http://car-jarvis.local/` on a phone | all green |
+| Status page | open `http://car-jarvis.local/` on a phone | no red services (grey ones are switched off on purpose) |
 | Power is good | `vcgencmd get_throttled` | `throttled=0x0` |
 | Hotspot fallback | take the Pi out of Wi-Fi range (e.g. in the car), wait 1–2 minutes | Wi-Fi `HOTSPOT_SSID` appears; join it; `ssh <user>@192.168.4.1` works |
 
@@ -287,7 +287,7 @@ Work down the list:
 4. **Built image and no hotspot either?** Check `WIFI_COUNTRY`, `WIFI_SSID` and `WIFI_PASSWORD` in `car-jarvis.conf`, rebuild (later builds are faster), and reflash. Make sure you chose **No** to Imager's OS customisation.
 5. **SSH route, before setup has run:** there's no hotspot yet, so the Wi-Fi details in Imager must be right. Re-flash with Imager and check: the SSID is exact (it's case-sensitive), the password, the **Wireless LAN country**, and that the network is 2.4 GHz or 5 GHz WPA2 (not WPA3-only or a captive portal like hotel Wi-Fi). A phone hotspot works well for setup.
 6. **Plug in Ethernet.** The Pi 5 has a network port; with a cable to the router it gets an address even if Wi-Fi fails, and `car-jarvis.local` works over the cable too.
-7. **Read the SD card on the PC.** If the card's `bootfs` partition opens in Explorer, the Pi wrote nothing there, but you can confirm Imager's settings were written (the `user-data` / `network-config` files list your hostname and Wi-Fi).
+7. **SSH route: check Imager wrote your settings.** Put the card in the PC and open its `bootfs` drive: `user-data` and `network-config` should list your hostname and Wi-Fi. (The built image doesn't use these files.)
 8. **Power.** A weak supply can stop the Wi-Fi chip or reboot the Pi in a loop. The Pi's green LED should flicker during boot and then mostly stay on. Use the official 27 W supply for setup.
 
 ### Setup failed

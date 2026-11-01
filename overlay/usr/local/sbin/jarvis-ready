@@ -34,10 +34,14 @@ for s in $SERVICES; do systemctl is-active -q "$s" || down+=" $s"; done
 host=$(hostname)
 ip=$(hostname -I | awk '{print $1}')
 wifi=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1; exit}')
+# Say the network's real name (SSID), not the saved connection's ID ("jarvis-wifi").
+ssid=""
+[ -n "$wifi" ] && ssid=$(nmcli -g 802-11-wireless.ssid connection show "$wifi" 2>/dev/null | sed 's/\\:/:/g')
+ssid=${ssid:-$wifi}
 
 {
     echo "==== $(date) ===="
-    echo "host: $host  ip: ${ip:-none}  network: ${wifi:-none}"
+    echo "host: $host  ip: ${ip:-none}  network: ${ssid:-none}"
     echo "not running:${down:- (none)}"
     echo "audio output: $(curl -fsS -m 3 http://127.0.0.1:8093/state 2>/dev/null | jq -r .output 2>/dev/null)"
     echo "mic: $(grep -m1 '^# Mic:' /etc/asound.conf 2>/dev/null | cut -c8- || echo none)"
@@ -49,7 +53,7 @@ wifi=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | awk -F: '$2=
 curl -fsS -m 10 -H 'Content-Type: application/json' --data '{"kind":"done","wait":true}' "$TTS/chime" >/dev/null 2>&1
 if [ ! -f "$FIRST" ]; then
     if [ "$wifi" = jarvis-hotspot ]; then where="I couldn't find your Wi-Fi, so I started my own hotspot."
-    elif [ -n "$wifi" ]; then where="I'm connected to $wifi."
+    elif [ -n "$wifi" ]; then where="I'm connected to $ssid."
     else where="I'm not on a network yet."
     fi
     msg="Car Jarvis is set up and ready. $where You can reach me at ${host} dot local."
