@@ -32,10 +32,33 @@ def check_auth(req):
     return False
 
 
-@api.get("/")
-def index(req):
-    with open(os.path.join(APP_DIR, "web", "index.html"), "rb") as f:
-        req.send(200, f.read(), "text/html; charset=utf-8")
+def page(name):
+    def handler(req):
+        with open(os.path.join(APP_DIR, "web", name), "rb") as f:
+            req.send(200, f.read(), "text/html; charset=utf-8")
+    return handler
+
+
+api.get("/")(page("index.html"))
+api.get("/dash")(page("dash.html"))  # the tablet dashboard
+
+
+@api.get("/api/car")
+def car(req):
+    """Live car data and trips for the dashboard (from jarvis-obd)."""
+    st = try_json(local_url("OBD_PORT", "/state"), timeout=3) or {"status": "service down", "data": {}}
+    st["trips"] = (try_json(local_url("OBD_PORT", "/trips?n=5"), timeout=3) or {}).get("trips", [])
+    st["music"] = (try_json(local_url("BRAIN_PORT", "/state"), timeout=3) or {}).get("music")
+    listen = read_json(os.path.join(RUN_DIR, "listen.json"), {})
+    st["listening"] = listen.get("state") == "listening"
+    st["heard"] = listen.get("partial") or listen.get("last_text")
+    return st
+
+
+@api.get("/api/car/dtc")
+def car_dtc(req):
+    out = try_json(local_url("OBD_PORT", "/dtc"), timeout=20)
+    return out if out is not None else (503, {"error": "not connected to the car"})
 
 
 @api.get("/api/status")

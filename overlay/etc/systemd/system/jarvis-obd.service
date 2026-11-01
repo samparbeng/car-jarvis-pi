@@ -1,0 +1,16 @@
+[Unit]
+Description=Car Jarvis: car data over Bluetooth OBD-II, trips and warnings
+After=bluetooth.service jarvis-tts.service
+Wants=bluetooth.service
+
+[Service]
+User=jarvis
+Group=jarvis
+SupplementaryGroups=bluetooth
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.obd
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

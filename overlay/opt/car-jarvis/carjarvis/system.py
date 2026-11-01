@@ -9,13 +9,13 @@ from .common import online
 
 SERVICES = [
     "jarvis-listen", "jarvis-stt", "jarvis-brain", "jarvis-tts", "jarvis-output", "jarvis-player",
-    "jarvis-web", "jarvis-network", "jarvis-bluetooth", "jellyfin", "ollama", "bluetooth",
+    "jarvis-web", "jarvis-network", "jarvis-bluetooth", "jarvis-obd", "jarvis-power", "jellyfin", "ollama", "bluetooth",
     "bluealsa", "avahi-daemon", "ssh", "smbd", "NetworkManager",
 ]
 FRIENDLY = {
     "jarvis-listen": "wake word", "jarvis-stt": "speech recognition", "jarvis-brain": "assistant",
     "jarvis-tts": "speech", "jarvis-output": "audio output", "jarvis-player": "music player",
-    "jarvis-web": "status page", "jarvis-network": "Wi-Fi manager", "jarvis-bluetooth": "Bluetooth",
+    "jarvis-web": "status page", "jarvis-network": "Wi-Fi manager", "jarvis-bluetooth": "Bluetooth", "jarvis-obd": "car data",
     "jellyfin": "Jellyfin", "ollama": "local AI model",
 }
 

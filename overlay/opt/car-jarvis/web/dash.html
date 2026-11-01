@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Jarvis Dash</title>
+<style>
+  :root { --bg:#05070a; --tile:#10151c; --line:#1f2833; --text:#e9eef4; --muted:#7d8b99;
+          --ok:#3fd17a; --warn:#f0b429; --bad:#ff5a52; --accent:#4aa3ff; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+               font:16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
+  main { height:100%; display:grid; gap:10px; padding:10px;
+         grid-template-columns: 1.4fr 1fr 1fr; grid-template-rows: auto 1fr 1fr auto; }
+  .tile { background:var(--tile); border:1px solid var(--line); border-radius:14px; padding:12px 14px;
+          display:flex; flex-direction:column; justify-content:center; min-width:0; }
+  .label { color:var(--muted); font-size:clamp(12px, 1.6vw, 16px); text-transform:uppercase; letter-spacing:.06em; }
+  .big { font-size:clamp(40px, 9vw, 120px); font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  .mid { font-size:clamp(26px, 4.5vw, 56px); font-weight:650; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .unit { color:var(--muted); font-size:.4em; font-weight:500; margin-left:.2em; }
+  .bar { height:10px; background:var(--line); border-radius:6px; overflow:hidden; margin-top:8px; }
+  .bar div { height:100%; width:0; background:var(--accent); transition:width .4s; }
+  header { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:0 4px; }
+  #clock { font-size:clamp(20px, 3vw, 34px); font-weight:600; font-variant-numeric:tabular-nums; }
+  .pill { padding:4px 10px; border-radius:999px; font-size:14px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--bad); border-color:var(--bad); }
+  .pill.listen { color:#fff; background:var(--accent); border-color:var(--accent); }
+  #speedTile { grid-row: 2 / 4; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  footer { grid-column:1 / -1; display:flex; gap:10px; align-items:center; min-width:0; }
+  footer .tile { flex:1; flex-direction:row; align-items:center; gap:12px; padding:10px 14px; }
+  #music { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; }
+  button { font:inherit; color:var(--text); background:#18202a; border:1px solid var(--line); border-radius:10px; padding:8px 14px; }
+  #codes { font-size:15px; margin-top:6px; max-height:5.5em; overflow:auto; }
+  @media (max-width: 700px) {
+    main { grid-template-columns:1fr 1fr; grid-template-rows:auto auto auto auto auto auto; overflow:auto; height:auto; }
+    html, body { overflow:auto; }
+    #speedTile { grid-row:auto; grid-column:1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div id="clock">--:--</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end">
+      <span class="pill" id="listenPill">Say “Hey Jarvis”</span>
+      <span class="pill" id="carPill">car: …</span>
+    </div>
+  </header>
+
+  <section class="tile" id="speedTile">
+    <div class="label">Speed</div>
+    <div class="big"><span id="speed">–</span><span class="unit" id="speedUnit"></span></div>
+    <div class="label" style="margin-top:18px">RPM</div>
+    <div class="mid" id="rpm">–</div>
+    <div class="bar"><div id="rpmBar"></div></div>
+  </section>
+
+  <section class="tile">
+    <div class="label">Coolant</div>
+    <div class="mid" id="coolant">–</div>
+  </section>
+  <section class="tile">
+    <div class="label">Battery</div>
+    <div class="mid" id="battery">–</div>
+  </section>
+  <section class="tile">
+    <div class="label">Fuel</div>
+    <div class="mid" id="fuel">–</div>
+    <div class="bar"><div id="fuelBar"></div></div>
+  </section>
+  <section class="tile">
+    <div class="label" id="econLabel">Fuel economy</div>
+    <div class="mid" id="econ">–</div>
+    <div class="label" id="trip" style="text-transform:none; margin-top:6px"></div>
+  </section>
+
+  <footer>
+    <div class="tile"><span class="label">Playing</span><span id="music">–</span></div>
+    <div class="tile" style="flex:.9">
+      <div style="flex:1; min-width:0">
+        <div class="label">Check engine</div>
+        <div id="codes">Tap “Read codes”.</div>
+      </div>
+      <button onclick="readCodes()">Read codes</button>
+    </div>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let imperial = false;
+const temp = c => c == null ? "–" : imperial ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°C";
+
+function setClass(el, cls) { el.classList.remove("ok", "warn", "bad"); if (cls) el.classList.add(cls); }
+
+async function tick() {
+  let s;
+  try { s = await (await fetch("/api/car", {cache: "no-store"})).json(); } catch (e) { $("carPill").textContent = "Pi not reachable"; $("carPill").className = "pill bad"; return; }
+  imperial = s.units === "imperial";
+  const d = s.data || {};
+  const live = s.status === "connected" && (s.age_s ?? 99) < 30;
+  $("carPill").textContent = live ? "car connected" : "car: " + (s.status || "?");
+  $("carPill").className = "pill " + (live ? "ok" : "");
+  const kmh = d.speed_kmh;
+  $("speed").textContent = kmh == null || !live ? "–" : imperial ? Math.round(kmh / 1.609344) : kmh;
+  $("speedUnit").textContent = imperial ? "mph" : "km/h";
+  $("rpm").textContent = d.rpm == null || !live ? "–" : d.rpm;
+  $("rpmBar").style.width = Math.min(100, (d.rpm || 0) / 70) + "%";
+  $("coolant").textContent = temp(live ? d.coolant_c : null);
+  setClass($("coolant"), !live || d.coolant_c == null ? "" : d.coolant_c >= 110 ? "bad" : d.coolant_c >= 104 ? "warn" : d.coolant_c >= 75 ? "ok" : "");
+  $("battery").textContent = d.battery_v == null ? "–" : d.battery_v.toFixed(1) + " V";
+  setClass($("battery"), d.battery_v == null ? "" : d.battery_v < 11.8 ? "bad" : d.battery_v < 12.3 ? "warn" : "ok");
+  $("fuel").textContent = d.fuel_pct == null || !live ? "–" : d.fuel_pct + "%";
+  $("fuelBar").style.width = (d.fuel_pct || 0) + "%";
+  $("fuelBar").style.background = (d.fuel_pct ?? 100) < 15 ? "var(--bad)" : "var(--accent)";
+  // Instant economy from airflow (gasoline, 14.7:1) and speed.
+  let econ = "–";
+  if (live && d.maf_gs != null && kmh != null) {
+    const lph = d.maf_gs * 3600 / (14.7 * 745);
+    if (imperial) { econ = kmh < 3 ? (lph / 3.785).toFixed(2) + " gal/h" : ((kmh / 1.609344) / (lph / 3.785)).toFixed(1) + " mpg"; }
+    else { econ = kmh < 3 ? lph.toFixed(1) + " L/h" : (lph / kmh * 100).toFixed(1) + " L/100"; }
+  }
+  $("econ").textContent = econ;
+  const t = s.trip || (s.trips || [])[0];
+  if (t) {
+    const dist = imperial ? t.distance_mi + " mi" : t.distance_km + " km";
+    const avg = imperial ? (t.mpg ? t.mpg + " mpg avg" : "") : (t.l_per_100km ? t.l_per_100km + " L/100 avg" : "");
+    $("trip").textContent = (s.trip ? "This trip: " : "Last trip: ") + dist + ", " + Math.round(t.minutes) + " min" + (avg ? ", " + avg : "");
+  }
+  $("music").textContent = s.music && s.music.title ? (s.music.playing ? "▶ " : "⏸ ") + s.music.title : "–";
+  $("listenPill").textContent = s.listening ? "Listening… " + (s.heard || "") : "Say “Hey Jarvis”";
+  $("listenPill").className = "pill" + (s.listening ? " listen" : "");
+}
+
+async function readCodes() {
+  $("codes").textContent = "Reading…";
+  try {
+    const r = await fetch("/api/car/dtc", {cache: "no-store"}); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    $("codes").innerHTML = j.codes.length ? j.codes.map(c => "<b>" + c.code + "</b> " + c.meaning).join("<br>") : '<span class="ok">No trouble codes</span>';
+  } catch (e) { $("codes").textContent = e.message; }
+}
+
+function clock() { $("clock").textContent = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); }
+clock(); setInterval(clock, 5000); tick(); setInterval(tick, 1000);
+// Keep the tablet screen on while the dashboard is open, where the browser allows it.
+if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); }
+</script>
+</body>
+</html>

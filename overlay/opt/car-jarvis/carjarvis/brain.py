@@ -34,6 +34,8 @@ class Ctx:
     queue_titles = {}         # stream URL -> "Song by Artist"
     timers = []               # [(end_time, label, threading.Timer)]
     shutdown_timer = None
+    car_reason = ""
+    clear_pending = 0         # when "clear the codes" was asked; needs a spoken confirmation
 
 
 def intent(*patterns):
@@ -293,6 +295,148 @@ def timer_left(m, text):
     return f"{left // 60} minutes and {left % 60} seconds left on your {label} timer."
 
 
+# ---------------------------------------------------------------- the car (OBD-II, see obd.py)
+def imperial():
+    return setting("UNITS").lower() == "imperial"
+
+
+def car_state():
+    """Live car data, or None with a spoken reason in Ctx.car_reason."""
+    st = try_json(local_url("OBD_PORT", "/state"), timeout=5)
+    if st is None:
+        Ctx.car_reason = "The car data service isn't running."
+    elif st["status"] == "off":
+        Ctx.car_reason = "Car data is switched off in the settings."
+    elif st["status"] != "connected" or (st.get("age_s") or 99) > 30:
+        Ctx.car_reason = "I'm not connected to the car right now. Is the engine on and the OBD adapter plugged in?"
+    else:
+        return st
+    return None
+
+
+def say_temp(c):
+    return f"{round(c * 9 / 5 + 32)} degrees" if imperial() else f"{c} degrees"
+
+
+def say_speed(kmh):
+    return f"{round(kmh / 1.609344)} miles per hour" if imperial() else f"{kmh} kilometers per hour"
+
+
+def car_value(key, fmt):
+    st = car_state()
+    if not st:
+        return Ctx.car_reason
+    v = st["data"].get(key)
+    return fmt(v) if v is not None else "The car isn't reporting that."
+
+
+@intent(r"(?:coolant|engine) temp(?:erature)?", r"how hot is the engine", r"is the engine (?:hot|overheating|warm)")
+def coolant(m, text):
+    hot = float(setting("OBD_OVERHEAT_C") or 110)
+    return car_value("coolant_c", lambda c: f"Engine coolant is at {say_temp(c)}." +
+                     (" That's too hot: pull over safely." if c >= hot else " That's normal." if 75 <= c < hot else
+                      " It's still warming up." if c < 75 else ""))
+
+
+@intent(r"\b(?:rpm|revs|engine speed)\b")
+def rpm(m, text):
+    return car_value("rpm", lambda r: f"The engine is at {r} RPM.")
+
+
+@intent(r"how fast am i", r"(?:what's|what is) my speed", r"current speed")
+def speed(m, text):
+    return car_value("speed_kmh", lambda s: f"You're doing {say_speed(s)}.")
+
+
+@intent(r"(?:battery|car|charging) voltage", r"(?:how's|how is|check) the (?:car )?battery", r"^battery$")
+def battery(m, text):
+    return car_value("battery_v", lambda v: f"Battery is at {v} volts." +
+                     (" That's low." if v < 11.8 else " The alternator is charging." if v >= 13.2 else ""))
+
+
+@intent(r"(?:fuel|gas) (?:level|left|tank)", r"how much (?:fuel|gas)", r"(?:am i|are we) low on (?:fuel|gas)")
+def fuel(m, text):
+    return car_value("fuel_pct", lambda p: f"The tank is {p} percent full." + (" You should fill up soon." if p < 15 else ""))
+
+
+@intent(r"(?:car|engine|vehicle) (?:status|report|health)", r"how(?:'s| is) the car\b", r"^car$")
+def car_status(m, text):
+    st = car_state()
+    if not st:
+        return Ctx.car_reason
+    d = st["data"]
+    parts = []
+    if d.get("coolant_c") is not None:
+        parts.append(f"engine at {say_temp(d['coolant_c'])}")
+    if d.get("battery_v") is not None:
+        parts.append(f"battery {d['battery_v']} volts")
+    if d.get("fuel_pct") is not None:
+        parts.append(f"fuel {d['fuel_pct']} percent")
+    if d.get("rpm") is not None:
+        parts.append(f"{d['rpm']} RPM")
+    return ("Car: " + ", ".join(parts) + ".") if parts else "The car isn't sending data yet."
+
+
+@intent(r"^(?:clear|reset|erase|delete|turn off) (?:the |all )?(?:(?:check engine|trouble|diagnostic|error|fault|engine) )?(?:light|codes?)$")
+def clear_codes(m, text):
+    if not car_state():
+        return Ctx.car_reason
+    Ctx.clear_pending = time.time()
+    return ("This erases the trouble codes and turns off the check engine light; if the fault is still there "
+            "it will come back. To go ahead, say: hey Jarvis, confirm clear codes.")
+
+
+@intent(r"^confirm(?: clear| clearing)?(?: the)?(?: trouble)? codes$")
+def confirm_clear(m, text):
+    if time.time() - getattr(Ctx, "clear_pending", 0) > 60:
+        return "There's nothing to confirm. Say clear the codes first."
+    Ctx.clear_pending = 0
+    out = try_json(local_url("OBD_PORT", "/clear"), {"confirm": True}, timeout=20)
+    return "Trouble codes cleared." if out and out.get("cleared") else "The car didn't accept the clear command."
+
+
+@intent(r"check engine", r"(?:trouble|diagnostic|error|fault|engine) codes?", r"what(?:'s| is) wrong with (?:the|my) car",
+        r"^(?:read|scan) (?:the )?(?:car|codes)")
+def read_codes(m, text):
+    if not car_state():
+        return Ctx.car_reason
+    out = try_json(local_url("OBD_PORT", "/dtc"), timeout=20)
+    if out is None or "codes" not in out:
+        return "I couldn't read the codes from the car."
+    codes = out["codes"]
+    if not codes:
+        return "No trouble codes. The engine computer hasn't logged any faults."
+    parts = [f"{len(codes)} trouble code{'s' if len(codes) > 1 else ''}."]
+    for c in codes[:5]:
+        meaning = c["meaning"]
+        if meaning.startswith("a ") and llm.mode() != "off":  # not in the built-in list: ask the AI
+            ai, _ = llm.answer(f"In one short sentence, what does OBD-II trouble code {c['code']} mean on a Mazda CX-5, "
+                               "and is it urgent?")
+            meaning = ai or meaning
+        parts.append(f"{' '.join(c['code'])}: {meaning}.")
+    return " ".join(parts)
+
+
+@intent(r"(?:fuel economy|gas mileage|\bmpg\b|miles per gallon|fuel consumption)", r"(?:this|current|my|last) trip",
+        r"how far have i (?:driven|gone)")
+def trip(m, text):
+    st = try_json(local_url("OBD_PORT", "/state"), timeout=5) or {}
+    cur = st.get("trip")
+    last = (try_json(local_url("OBD_PORT", "/trips?n=1"), timeout=5) or {}).get("trips") or []
+    t, which = (cur, "This trip") if cur and "last" not in text else ((last[0], "Your last trip") if last else (None, ""))
+    if not t:
+        return "I haven't logged any trips yet."
+    if imperial():
+        s = f"{which}: {t['distance_mi']} miles in {round(t['minutes'])} minutes"
+        if t.get("mpg"):
+            s += f", averaging {t['mpg']} miles per gallon"
+    else:
+        s = f"{which}: {t['distance_km']} kilometers in {round(t['minutes'])} minutes"
+        if t.get("l_per_100km"):
+            s += f", using {t['l_per_100km']} liters per 100 kilometers"
+    return s + "."
+
+
 # ---------------------------------------------------------------- status
 @intent(r"(?:system|pi|car jarvis|jarvis|service|services) status", r"^status(?: report)?$",
         r"^how are you(?: doing)?$", r"^are you (?:ok|okay|alright|working)",
@@ -394,6 +538,7 @@ def weather(m, text):
 @intent(r"^(?:help|what can you do|what do you do|what can i say)")
 def help_(m, text):
     return ("You can say: play a song, artist or album; pause; next; volume up; set volume to 50; "
+            "what's my coolant temperature; check engine codes; how much gas is left; how's my fuel economy; "
             "what time is it; set a timer for 5 minutes; system status; what's the weather; "
             "or ask me a question.")
 

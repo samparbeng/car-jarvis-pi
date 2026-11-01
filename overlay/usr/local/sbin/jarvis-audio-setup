@@ -65,6 +65,8 @@ def main():
 }
 pcm.jarvis_out { type plug slave.pcm "jarvis_mix" }
 pcm.jarvis_bt { type plug slave.pcm "bluealsa:DEV=00:00:00:00:00:00,PROFILE=a2dp" }
+# The car's microphone while the Pi holds a Bluetooth "call" with it (CAR_MIC=yes).
+pcm.jarvis_carmic { type plug slave.pcm "bluealsa:DEV=00:00:00:00:00:00,PROFILE=sco" }
 pcm.!default { type plug slave.pcm "jarvis_mix" }
 """]
     if mic:

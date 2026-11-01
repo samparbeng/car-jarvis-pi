@@ -19,6 +19,7 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [Addresses](#addresses)
 - [Adding music](#adding-music)
 - [Bluetooth to the car stereo](#bluetooth-to-the-car-stereo)
+- [In the car](#in-the-car): OBD car data, tablet dashboard, car audio, power, remote start
 - [Changing settings later](#changing-settings-later)
 - [Headless checklist](#headless-checklist)
 - [Troubleshooting](#troubleshooting)
@@ -208,6 +209,12 @@ Say "Hey Jarvis", wait for the chime (or don't, it keeps listening), then:
 | "shut down", "restart" | powers off or reboots after 10 s; "Hey Jarvis, cancel" stops it |
 | "what can you do?" | lists commands |
 | anything else ("who wrote Hamlet?") | answered by the cloud AI when online and configured, otherwise the local AI (a few seconds) |
+| "what's my coolant temperature?", "is the engine hot?" | engine coolant temperature, and whether that's normal |
+| "how much gas is left?", "check the battery", "how fast am I going?", "what's the RPM?" | live car data from the OBD adapter |
+| "how's the car?" | a quick summary: engine temperature, battery, fuel, RPM |
+| "check engine codes", "what's wrong with my car?" | reads the trouble codes and explains them in plain English |
+| "clear the check engine light", then "confirm clear codes" | clears the codes (only after you confirm) |
+| "how's my fuel economy?", "how far have I driven?", "last trip" | the current or last trip: distance, time, MPG |
 
 Music pauses while you talk to it and resumes afterwards.
 
@@ -242,6 +249,65 @@ Or use the `Media` network share if you set `SAMBA_PASSWORD`. Then say "Hey Jarv
 3. With `AUDIO_OUTPUT=auto` (the default), sound goes to the car whenever it's connected and to the USB speaker otherwise. The Pi reconnects by itself whenever the car is in range.
 
 Over SSH instead: `bluetoothctl`, then `scan on`, `pair XX:XX:…`, `trust XX:XX:…`, `connect XX:XX:…`, and put the address in `BT_DEVICE`.
+
+## In the car
+
+What goes where (the plan from the Mazda CX-5 handoff, Oct 31 2026):
+
+```
+Vgate iCar Pro BLE --Bluetooth LE--> Raspberry Pi 5 --Wi-Fi--> Tablet (hotspot + dashboard)
+  (OBD-II port)                       |  ^
+                                      |  | USB mic (wake word)
+                                      v
+                   Mazda Connect (Bluetooth: car speakers; car mic during a "call")
+```
+
+### OBD adapter (car data)
+- Use a **Bluetooth LE** ELM327 adapter such as the **Vgate iCar Pro BLE 4.0**, not a Wi-Fi one: the Pi's Wi-Fi can only join one network, and a Wi-Fi dongle would cut it off from the tablet and the internet.
+- Plug it into the OBD-II port under the dashboard and turn the car on. No pairing needed: `jarvis-obd` finds it by name, connects, and reconnects every time the car starts (the Vgate sleeps 30 minutes after the engine stops). If it isn't found, put its address in `OBD_ADDRESS`.
+- It reads standard engine data: RPM, speed, coolant, intake air, load, throttle, airflow, fuel level and battery voltage, plus trouble codes. Mazda-only data (tire pressures, door locks) needs manufacturer messages: a later stretch goal.
+- **Warnings** are spoken automatically: coolant at 110 °C / 230 °F or more, or low battery voltage (thresholds in the config).
+- **Trips** are logged to `/var/lib/car-jarvis/trips.db` with distance, time, fuel used (worked out from airflow) and MPG.
+- Units follow `UNITS`: set `UNITS=imperial` for °F, mph and MPG.
+- Check it: `curl -s localhost:8094/state` on the Pi, or `journalctl -u jarvis-obd -f`.
+
+### Tablet dashboard
+- Turn on the tablet's hotspot and add it to `car-jarvis.conf` as `WIFI3_SSID` / `WIFI3_PASSWORD`, with a fixed address in `WIFI3_STATIC_IP` (Android hotspots often don't resolve `car-jarvis.local`). Find the range by connecting your phone to the hotspot and looking at its IP (e.g. `192.168.43.23` → use `192.168.43.50`).
+- On the tablet, open `http://<that address>/dash` and add it to the home screen, or use a kiosk browser app, for a full-screen dashboard: speed, RPM, coolant, battery, fuel, live and trip economy, what's playing, whether Jarvis is listening, and a button to read trouble codes. Set the tablet's screen timeout to "never" while charging.
+- The tablet's hotspot also gives the Pi internet (weather, cloud AI, notifications).
+
+### Car audio (Bluetooth)
+- Pair the car from the status page (*Bluetooth → Scan → pair*). The Pi offers itself as a music player (A2DP) **and** as a phone (hands-free audio gateway), so Mazda Connect can treat it like a phone. Music and Jarvis's replies play through the car speakers.
+- **Car mic (`CAR_MIC=yes`, experimental):** after the USB mic hears "Hey Jarvis", the Pi opens a short Bluetooth "call" so the car turns the radio down and its own microphone records your command. The car mic only works during such a "call", so the USB mic is still needed for the wake word.
+- Things to test in the car: whether Mazda Connect keeps both the Pi and your phone connected, which one gets real calls, what happens with CarPlay/Android Auto, and whether the steering-wheel talk button (it sends a voice-recognition request to the "phone") reaches the Pi.
+- The Pi 5's single Bluetooth radio handles both the OBD adapter (BLE) and the car (Classic). If audio stutters while car data is being read, add a cheap USB Bluetooth dongle.
+
+### Car power and the SD card
+- Power the Pi from a 12 V→5 V 5 A USB-C converter on an **ACC (switched) fuse** with an add-a-fuse tap, so it starts with the car and with the Start-X remote start.
+- Cutting power without a shutdown can corrupt the SD card. Two ways to protect it:
+  1. **Safe shutdown on ACC off:** give the Pi a few seconds of power after ACC drops (a small UPS/supercap HAT), and wire an ACC-sense signal through an optocoupler (or divider) to a GPIO pin. Set `ACC_SENSE_GPIO` (BCM number) and `ACC_OFF_DELAY`; `jarvis-power` then says "Car is off. Shutting down." and powers off. **Never connect 12 V to a GPIO pin.**
+  2. **Read-only root file system** (`sudo raspi-config` → Performance → Overlay File System). Very robust, but nothing you change survives a reboot (new music, paired devices, logs, trips), so turn it on only once everything is set up, and off again to make changes.
+- Mount the Pi where the Active Cooler gets airflow, out of direct sun.
+
+### Remote start (Phase 2)
+`esp32-remote-start/` has firmware for an ESP32 at home that presses a spare fob's **lock** button in the Start-X sequence (never unlock); see its README for wiring and flashing. Remote start powers up the car and the Pi; when the Pi finds the engine running within 10 minutes of booting with the car parked, it sends your phone "Car's running. Engine at X°F" through [ntfy](https://ntfy.sh) (set `NTFY_TOPIC`, and subscribe to the same topic in the ntfy app). Range is limited to the fob's range from the ESP32.
+
+### Shopping list
+| Item | ~Cost | Notes |
+|---|---|---|
+| ~~Raspberry Pi 5 Active Cooler~~ | — | done |
+| 12/24 V → 5 V 5 A USB-C step-down converter + add-a-fuse kit | ~$25 | on an ACC fuse |
+| Official 27 W Pi 5 power supply | ~$13 | optional, for the bench |
+| Vgate iCar Pro **Bluetooth 4.0 (BLE)** | $24–28 | sleeps 30 min after the engine stops |
+| Small USB mic (omni, plug-and-play) | $10–20 | for the wake word |
+| USB Bluetooth dongle | ~$10 | only if car audio and OBD clash |
+| UPS/supercap HAT | ~$20–40 | only for safe shutdown on ACC off |
+| ESP32 dev board + relay/optocoupler + spare fob | ~$15 + fob | Phase 2 remote start |
+
+Tip from the plan: try the Vgate first with a free app (e.g. Car Scanner) on the tablet, and let the data you actually look at decide what to add next.
+
+### Later ideas
+GPS tracking and anti-theft, Mazda-specific CAN data (TPMS, locks), a 3D printer dashboard (Moonraker API), a wall-mounted smart home panel.
 
 ## Changing settings later
 
@@ -343,6 +409,8 @@ Each part is a systemd service, enabled at boot, running as the `jarvis` system 
 | `jarvis-jellyfin-setup` | One-time Jellyfin account, library and API key (skips itself afterwards) |
 | `jarvis-ready` | At each boot, once everything is up: writes `/var/log/car-jarvis-boot.log` and says "ready" through the speaker |
 | `jarvis-bootdiag` | From early in each boot: writes `car-jarvis-status.txt` to the SD card's boot partition, readable on any PC |
+| `jarvis-obd` | Car data from the Bluetooth OBD adapter: live values, trouble codes, warnings, trip and MPG logging, the remote-start notification |
+| `jarvis-power` | Shuts the Pi down when the car's ACC line goes off (if `ACC_SENSE_GPIO` is set) |
 | `lightdm`, `wayvnc` | Desktop with automatic login; VNC server on port 5900 |
 | `jellyfin`, `ollama`, `bluealsa`, `avahi-daemon`, `ssh` | Music server, local AI, Bluetooth audio, `.local` names, SSH |
 
@@ -388,6 +456,7 @@ Tested on a Windows laptop in Docker, without a Pi:
 - **A full image build** with a dummy settings file (Lite edition): `.\build.ps1` finished in 20 minutes (with downloads already cached) and produced a 5.6 GB image. `setup.sh` ran every step inside the image under ARM emulation. The builder's own check then found all services enabled, the Python voice libraries loading, the wake-word model running, and Ollama listing the `qwen2.5:1.5b` model.
 - **A separate read-only inspection of that image file** (55 checks, all passed): the file system is clean; the first-boot state is untouched (the file system grows to fill the card, and each Pi makes its own SSH keys); the login user, SSH key, hostname, time zone, locale, Wi-Fi country, saved Wi-Fi (with special characters in the password) and hotspot are set; the setup wizard and cloud-init are off; every service is enabled at boot; the live config holds no passwords; models, Jellyfin and Ollama (CPU libraries only) are in place; no build leftovers.
 - **The desktop edition built with your real settings**: 16 minutes, 9.2 GB. A read-only inspection of that image passed every check: it boots to the desktop with automatic login as your user, has a 1920×1080 virtual screen, the VNC server is enabled, the Wi-Fi radio is switched on, your Wi-Fi networks and the hotspot are saved, the status report and persistent logs are on, the desktop's sound server is off, and everything from the Lite checks above still holds. Raspberry Pi's setup-wizard account is removed by its own service at first boot.
+- **Car side** (`test/test_car.py`, also run by `run-tests.sh`, 28 checks, all pass): the ELM327 parsing (single- and multi-frame trouble codes, non-CAN cars, supported-PID maps), MPG maths, and the whole path from a simulated car through `jarvis-obd` to the assistant's spoken answers, clearing codes with confirmation, trip logging and the dashboard API. The Bluetooth connection to a real adapter, real Mazda data, the car's hands-free mic, ACC shutdown and the ESP32 bridge haven't been tested with hardware.
 - `bash test/run-tests.sh` runs the real voice pipeline with the real models in a Python 3.13 container: Piper speaks "Hey Jarvis… what time is it?", that audio is fed in as a fake microphone, and it goes through wake word → speech-to-text → assistant → spoken reply. It also checks that the wake word ignores other sentences, the command routing for 20 phrases, volume control, and the status page's API (status, command, mic test). All 32 checks pass.
 - Every pinned download URL was fetched and its checksum matched. All shell scripts pass shellcheck.
 

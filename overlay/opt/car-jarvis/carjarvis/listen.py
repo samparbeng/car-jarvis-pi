@@ -5,6 +5,7 @@ It writes a small status file (mic level, last wake, last words heard) that
 the web page shows.
 """
 import os
+import subprocess
 import threading
 import time
 
@@ -55,8 +56,26 @@ def send_command(text, status):
     status.update(force=True, last_reply=(reply or {}).get("reply"))
 
 
+def car_mic():
+    """With CAR_MIC=yes and the car connected as a hands-free unit (HFP), records the
+    command through the car's own microphone: opening it starts a short Bluetooth
+    "call", so the car turns the radio down and its mic on."""
+    if setting("CAR_MIC").lower() != "yes" or audio.FAKE:
+        return None
+    try:
+        pcms = subprocess.run(["bluealsa-cli", "list-pcms"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if "hfpag/source" not in pcms and "hspag/source" not in pcms:
+        return None
+    log.info("listening through the car's microphone")
+    return audio.arecord(device="jarvis_carmic")
+
+
 def listen_for_command(mic, first_chunk, status):
     """Streams mic audio to the STT service until it hears the end of a sentence."""
+    car = car_mic()
+    source = car or mic
     status.update(force=True, state="listening", partial="", last_wake=time.time())
     try:
         session = stt.Session(on_partial=lambda p: status.update(partial=p))
@@ -65,13 +84,16 @@ def listen_for_command(mic, first_chunk, status):
         try_json(local_url("BRAIN_PORT", "/cancel"), {})
         audio.play_pcm(audio.chime("error"), 22050)
         return
-    session.feed(first_chunk.tobytes())
+    if not car:
+        session.feed(first_chunk.tobytes())
     start = time.monotonic()
     while not session.done.is_set() and time.monotonic() - start < COMMAND_MAX_SEC:
-        data = mic.stdout.read(wake.CHUNK * 2)
+        data = source.stdout.read(wake.CHUNK * 2)
         if not data:
             break
         session.feed(data)
+    if car:
+        car.kill()  # ends the "call"; the car's radio comes back
     text = session.finish().strip()
     status.update(force=True, state="idle", partial="", last_text=text)
     if text:

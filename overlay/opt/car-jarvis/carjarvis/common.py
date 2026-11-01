@@ -37,6 +37,15 @@ DEFAULTS = {
     "UNITS": "metric",
     "WEB_PASSWORD": "",
     "JELLYFIN_URL": "http://127.0.0.1:8096",
+    "OBD": "auto",                      # auto (look for a Bluetooth OBD adapter) or off
+    "OBD_ADDRESS": "",                  # adapter's Bluetooth address; empty = find it by name
+    "OBD_OVERHEAT_C": "110",
+    "OBD_LOW_CHARGING_V": "12.8",
+    "OBD_LOW_BATTERY_V": "11.8",
+    "NTFY_TOPIC": "",                   # ntfy.sh topic for "car's running" phone notifications
+    "NTFY_URL": "https://ntfy.sh",
+    "CAR_MIC": "no",                    # yes: after the wake word, listen through the car's mic (Bluetooth HFP)
+    "OBD_PORT": "8094",
     "BRAIN_PORT": "8091",
     "TTS_PORT": "8092",
     "OUTPUT_PORT": "8093",

@@ -8,7 +8,7 @@
 OUT=/boot/firmware/car-jarvis-status.txt
 SERVICES="NetworkManager jarvis-network avahi-daemon ssh jellyfin jarvis-jellyfin-setup ollama bluetooth bluealsa
 jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web
-jarvis-bluetooth jarvis-ready"
+jarvis-bluetooth jarvis-obd jarvis-power jarvis-ready"
 
 report() {
     local stage=$1

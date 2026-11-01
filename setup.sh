@@ -40,7 +40,7 @@ embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd30
 hey_jarvis_v0.1.onnx:94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb"
 
 STEPS="packages jellyfin users python models ollama app system network services llm-model jellyfin-setup selftest"  # app..services and selftest run every time
-JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth"
+JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jarvis-power"
 
 # ---------------------------------------------------------------- helpers
 c_step() { printf '\n\033[1;36m==> [%s] %s\033[0m\n' "$1" "$2"; }
@@ -143,7 +143,7 @@ LOCAL_LLM_MODEL=$(cfg LOCAL_LLM_MODEL qwen2.5:1.5b)
 [[ "$PI_HOSTNAME" =~ ^[a-zA-Z0-9-]+$ ]] || die "PI_HOSTNAME can only use letters, numbers and -"
 pw=$(cfg HOTSPOT_PASSWORD); [ ${#pw} -ge 8 ] || die "HOTSPOT_PASSWORD in car-jarvis.conf must be at least 8 characters"
 [ -n "$(cfg JELLYFIN_PASSWORD)" ] || [ -s "$STATE/jellyfin.env" ] || die "JELLYFIN_PASSWORD is empty in car-jarvis.conf"
-for n in WIFI WIFI2; do
+for n in WIFI WIFI2 WIFI3; do
     pw=$(cfg "${n}_PASSWORD")
     if [ -n "$(cfg "${n}_SSID")" ] && [ ${#pw} -lt 8 ]; then
         die "${n}_PASSWORD must be at least 8 characters (or leave ${n}_SSID empty)"
@@ -300,7 +300,7 @@ OLD_SPK=$(sed -n 's/^USB_SPEAKER=//p' "$ETC/jarvis.conf" 2>/dev/null || true)
     echo "# Car Jarvis live settings, written by setup.sh from car-jarvis.conf."
     echo "# Edit here and run 'jarvis restart' to apply."
     grep -E '^[[:space:]]*[A-Z0-9_]+[[:space:]]*=' "$HERE/car-jarvis.conf" |
-        grep -vE '^[[:space:]]*(PI_PASSWORD|WIFI_PASSWORD|JELLYFIN_PASSWORD|HOTSPOT_PASSWORD|WIFI2_PASSWORD|SAMBA_PASSWORD|MIC_DEVICE|USB_SPEAKER)[[:space:]]*='
+        grep -vE '^[[:space:]]*(PI_PASSWORD|WIFI_PASSWORD|JELLYFIN_PASSWORD|HOTSPOT_PASSWORD|WIFI2_PASSWORD|WIFI3_PASSWORD|SAMBA_PASSWORD|MIC_DEVICE|USB_SPEAKER)[[:space:]]*='
     mic=$(cfg MIC_DEVICE auto); spk=$(cfg USB_SPEAKER auto)
     [ "$mic" = auto ] && [ -n "$OLD_MIC" ] && mic=$OLD_MIC
     [ "$spk" = auto ] && [ -n "$OLD_SPK" ] && spk=$OLD_SPK
@@ -442,9 +442,15 @@ nm_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/;/\\;/g'; }
 nm_uuid() {  # keeps a connection's ID across reruns
     sed -n 's/^uuid=//p' "$NMDIR/$1.nmconnection" 2>/dev/null | grep . || cat /proc/sys/kernel/random/uuid
 }
-write_wifi() {  # write_wifi NAME SSID PASSWORD PRIORITY
-    local f="$NMDIR/$1.nmconnection" uuid
+write_wifi() {  # write_wifi NAME SSID PASSWORD PRIORITY [STATIC_IP[/PREFIX]]
+    local f="$NMDIR/$1.nmconnection" uuid ip=${5:-} ipv4="method=auto"
     uuid=$(nm_uuid "$1")
+    if [ -n "$ip" ]; then
+        # A fixed address, e.g. for a tablet's hotspot where .local names don't resolve.
+        [[ "$ip" == */* ]] || ip="$ip/24"
+        local gw="${ip%.*}.1"
+        ipv4=$(printf 'method=manual\naddress1=%s,%s\ndns=%s;1.1.1.1;' "$ip" "$gw" "$gw")
+    fi
     cat > "$f.new" <<EOF
 [connection]
 id=$1
@@ -463,7 +469,7 @@ key-mgmt=wpa-psk
 psk=$(nm_escape "$3")
 
 [ipv4]
-method=auto
+$ipv4
 
 [ipv6]
 method=auto
@@ -502,14 +508,14 @@ EOF
 chmod 600 "$NMDIR/jarvis-hotspot.nmconnection.new"
 mv "$NMDIR/jarvis-hotspot.nmconnection.new" "$NMDIR/jarvis-hotspot.nmconnection"
 info "hotspot: '$(cfg HOTSPOT_SSID Car-Jarvis)' at 192.168.4.1 (starts only when no saved Wi-Fi is in range)"
-if [ -n "$(cfg WIFI_SSID)" ]; then
-    write_wifi jarvis-wifi "$(cfg WIFI_SSID)" "$(cfg WIFI_PASSWORD)" 10
-    info "Wi-Fi saved: $(cfg WIFI_SSID)"
-fi
-if [ -n "$(cfg WIFI2_SSID)" ]; then
-    write_wifi jarvis-wifi2 "$(cfg WIFI2_SSID)" "$(cfg WIFI2_PASSWORD)" 5
-    info "second Wi-Fi saved: $(cfg WIFI2_SSID)"
-fi
+# Home Wi-Fi first, then the tablet's hotspot (WIFI3, in the car), then WIFI2.
+for spec in "WIFI:jarvis-wifi:10" "WIFI3:jarvis-wifi3:8" "WIFI2:jarvis-wifi2:5"; do
+    IFS=: read -r key con prio <<<"$spec"
+    if [ -n "$(cfg "${key}_SSID")" ]; then
+        write_wifi "$con" "$(cfg "${key}_SSID")" "$(cfg "${key}_PASSWORD")" "$prio" "$(cfg "${key}_STATIC_IP")"
+        info "Wi-Fi saved: $(cfg "${key}_SSID")$( [ -n "$(cfg "${key}_STATIC_IP")" ] && echo " (fixed address $(cfg "${key}_STATIC_IP"))")"
+    fi
+done
 live nmcli connection reload || true
 [ "$IMAGE" = 1 ] || info "saved Wi-Fi: $(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' | paste -sd, -)"
 

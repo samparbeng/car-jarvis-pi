@@ -1,0 +1,45 @@
+#!/bin/bash
+# Safe shutdown when the car is switched off.
+#
+# The Pi is powered from an ACC (switched) fuse, so turning the car off cuts its
+# power, which can corrupt the SD card. If ACC_SENSE_GPIO is set, this watches
+# that GPIO pin (BCM number), which must read HIGH while the car is on: wire the
+# ACC line through an optocoupler or a voltage divider to 3.3 V logic, NEVER
+# 12 V straight to the pin. When it reads LOW for ACC_OFF_DELAY seconds, the
+# Pi shuts down. That only helps if something keeps the Pi powered for those
+# seconds after ACC turns off: a small UPS/supercap HAT, or a converter fed
+# from constant 12 V that the Pi switches off itself.
+#
+# Without ACC_SENSE_GPIO this does nothing (the service just waits).
+
+CONF=/etc/car-jarvis/jarvis.conf
+conf() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*\$/\1/p" "$CONF" 2>/dev/null | tail -n1; }
+
+PIN=$(conf ACC_SENSE_GPIO)
+DELAY=$(conf ACC_OFF_DELAY); DELAY=${DELAY:-20}
+if ! [[ "$PIN" =~ ^[0-9]+$ ]]; then
+    echo "ACC_SENSE_GPIO not set: no automatic shutdown"
+    exec sleep infinity
+fi
+
+pinctrl set "$PIN" ip pd   # input, pulled down: reads LOW if the wire comes loose
+echo "watching GPIO$PIN for the car switching off (shutdown after ${DELAY}s low)"
+low=0
+while true; do
+    if pinctrl get "$PIN" | grep -q '| hi'; then
+        low=0
+    else
+        low=$((low + 1))
+        if [ "$low" -eq 3 ]; then
+            echo "car switched off; shutting down in $((DELAY - 3)) s unless it comes back"
+        fi
+        if [ "$low" -ge "$DELAY" ]; then
+            echo "car off for ${DELAY}s: shutting down"
+            curl -fsS -m 5 -H 'Content-Type: application/json' --data '{"text":"Car is off. Shutting down.","wait":true}' \
+                http://127.0.0.1:8092/speak >/dev/null 2>&1
+            systemctl poweroff
+            exit 0
+        fi
+    fi
+    sleep 1
+done

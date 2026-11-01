@@ -20,11 +20,11 @@ FAKE = os.environ.get("JARVIS_FAKE_AUDIO", "")
 SPEAKING_FLAG = os.path.join(RUN_DIR, "speaking")
 
 
-def arecord(rate=16000, seconds=None):
+def arecord(rate=16000, seconds=None, device=None):
     """Starts arecord streaming raw 16-bit mono PCM on stdout."""
     if FAKE:
         return subprocess.Popen(["cat", os.path.join(FAKE, "mic.raw")], stdout=subprocess.PIPE)
-    cmd = ["arecord", "-q", "-D", IN_DEV, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"]
+    cmd = ["arecord", "-q", "-D", device or IN_DEV, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"]
     if seconds:
         cmd += ["-d", str(int(seconds))]
     return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

@@ -1,0 +1,10 @@
+[Unit]
+Description=Car Jarvis: shut down safely when the car is switched off (ACC sense)
+
+[Service]
+ExecStart=/usr/local/sbin/jarvis-power
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

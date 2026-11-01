@@ -24,4 +24,4 @@ mkdir -p /tmp/run /tmp/state /tmp/fake
 printf "WEB_PORT=8080\nLLM=off\n" > /tmp/jarvis.conf
 export APP=/src/overlay/opt/car-jarvis JARVIS_MODELS=/models JARVIS_RUN=/tmp/run JARVIS_STATE=/tmp/state \
        JARVIS_CONF=/tmp/jarvis.conf JARVIS_FAKE_AUDIO=/tmp/fake PYTHONDONTWRITEBYTECODE=1
-python /src/test/test_pipeline.py'
+python /src/test/test_pipeline.py && python /src/test/test_car.py'

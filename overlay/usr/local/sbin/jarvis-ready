@@ -9,7 +9,7 @@ CONF=/etc/car-jarvis/jarvis.conf
 LOG=/var/log/car-jarvis-boot.log
 FIRST=/var/lib/car-jarvis/ready-once
 TTS=http://127.0.0.1:8092
-SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jellyfin"
+SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jellyfin"
 
 conf() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*\$/\1/p" "$CONF" 2>/dev/null | tail -n1; }
 say() { curl -fsS -m 60 -H 'Content-Type: application/json' --data "$(jq -n --arg t "$1" '{text:$t, wait:true}')" "$TTS/speak" >/dev/null; }

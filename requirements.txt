@@ -1,4 +1,4 @@
-# Python packages for the assistant, pinned with hashes for the Pi 5 (aarch64, Python 3.13).
+# Python packages for the assistant (and bleak, for the Bluetooth OBD adapter), pinned with hashes for the Pi 5 (aarch64, Python 3.13).
 # setup.sh installs them with: pip install --require-hashes -r requirements.txt
 certifi==2026.10.23 --hash=sha256:e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1
 cffi==2.1.1 --hash=sha256:f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125
@@ -18,3 +18,5 @@ tqdm==4.70.1 --hash=sha256:c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e12
 urllib3==2.8.0 --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
 vosk==0.3.45 --hash=sha256:54efb47dd890e544e9e20f0316413acec7f8680d04ec095c6140ab4e70262704
 websockets==17.4 --hash=sha256:c74954409ea5789f7a60daa5f94580c00ad0b60b20751c47b35c4784877b5057
+bleak==3.0.2 --hash=sha256:39092feb9e83f1df5ad2f88e837723c7211c982ce9e9cda6235104bc2ebe0d0d
+dbus-fast==5.2.0 --hash=sha256:f0c3d3f153fbcdaae27409afe7ac42654ed768c8de2da35aa929ba4143935455

@@ -5,3 +5,4 @@
 /work/
 /output/
 __pycache__/
+esp32-remote-start/secrets.h

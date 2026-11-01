@@ -40,6 +40,6 @@ foreach ($item in "overlay", "setup.sh", "requirements.txt", "car-jarvis.conf.ex
 }
 ssh $target "mkdir -p ~/car-jarvis-pi"
 scp -q -r "$stage\*" "${target}:car-jarvis-pi/"
-Write-Host "Installing and restarting services (it may ask for the Pi password for sudo)..."
-ssh -t $target "sudo cp -r ~/car-jarvis-pi/overlay/opt/car-jarvis/carjarvis ~/car-jarvis-pi/overlay/opt/car-jarvis/web /opt/car-jarvis/ && sudo chmod -R a+rX /opt/car-jarvis/carjarvis /opt/car-jarvis/web && sudo systemctl restart jarvis-brain jarvis-web jarvis-tts jarvis-stt jarvis-listen jarvis-output jarvis-player && echo 'Car Jarvis updated.'"
+Write-Host "Running setup.sh on the Pi: installs new packages and services, keeps your settings there (asks for the Pi password for sudo)..."
+ssh -t $target "cd ~/car-jarvis-pi && sudo bash setup.sh --no-test && echo 'Car Jarvis updated.'"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue

@@ -12,7 +12,7 @@
 set -euo pipefail
 WEB=http://127.0.0.1:${JARVIS_WEB_PORT:-80}
 TTS=http://127.0.0.1:8092
-SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-stt jarvis-tts jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth"
+SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-stt jarvis-tts jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jarvis-power"
 auth=()
 pw=$(sed -n 's/^[[:space:]]*WEB_PASSWORD[[:space:]]*=[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' /etc/car-jarvis/jarvis.conf 2>/dev/null | tail -n1 || true)
 [ -n "$pw" ] && auth=(-u "jarvis:$pw")
