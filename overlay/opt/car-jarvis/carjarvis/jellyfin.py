@@ -46,17 +46,22 @@ class Jellyfin:
         if not self.ready():
             raise RuntimeError("Jellyfin isn't set up yet")
         q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
-        return http_json(f"{self.url}{path}?{q}", headers={"X-Emby-Token": self.key}, timeout=10)
+        return http_json(f"{self.url}{path}?{q}", headers=self.auth_header(), timeout=10)
 
     def post(self, path):
-        return http_json(f"{self.url}{path}", data={}, headers={"X-Emby-Token": self.key}, timeout=10)
+        return http_json(f"{self.url}{path}", data={}, headers=self.auth_header(), timeout=10)
+
+    def auth_header(self):
+        # Jellyfin 12 only accepts this form (the old X-Emby-Token header and
+        # api_key= parameter are refused with 401).
+        return {"Authorization": f'MediaBrowser Token="{self.key}"'}
 
     def items(self, **params):
         params.setdefault("Recursive", "true")
         return self.get("/Items", userId=self.user, **params).get("Items", [])
 
     def stream_url(self, item_id):
-        return f"{self.url}/Audio/{item_id}/stream?static=true&api_key={self.key}"
+        return f"{self.url}/Audio/{item_id}/stream?static=true&ApiKey={self.key}"
 
     def song_count(self):
         return self.get("/Items", userId=self.user, Recursive="true", IncludeItemTypes="Audio",

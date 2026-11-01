@@ -38,8 +38,11 @@ def set_(prop, value):
     return command("set_property", prop, value)
 
 
-def play(urls):
-    """Replaces the queue with these URLs and starts playing."""
+def play(urls, headers=None):
+    """Replaces the queue with these URLs and starts playing.
+    headers: extra HTTP headers mpv sends when fetching them (e.g. Jellyfin's key)."""
+    if headers:
+        set_("http-header-fields", [f"{k}: {v}" for k, v in headers.items()])
     path = os.path.join(RUN_DIR, "queue.m3u")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(urls) + "\n")

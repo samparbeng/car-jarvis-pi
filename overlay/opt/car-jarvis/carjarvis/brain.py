@@ -85,7 +85,7 @@ def queue_songs(songs):
         artist = s.get("AlbumArtist") or ", ".join(s.get("Artists") or [])
         Ctx.queue_titles[url] = f"{s.get('Name', 'unknown')}" + (f" by {artist}" if artist else "")
         urls.append(url)
-    player.play(urls)
+    player.play(urls, jf.auth_header())
     Ctx.paused_for_wake = False
 
 
