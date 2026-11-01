@@ -1,5 +1,7 @@
 # Real settings (passwords) stay on your computer and the Pi.
 /car-jarvis.conf
 /downloads/
+# Image builds: download cache and the built image (it contains your passwords).
 /work/
+/output/
 __pycache__/

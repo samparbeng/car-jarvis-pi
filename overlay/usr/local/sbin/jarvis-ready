@@ -1,0 +1,64 @@
+#!/bin/bash
+# Runs at every boot: waits until the voice services (and, on the first boot,
+# Jellyfin's setup) are up, writes a status report to
+# /var/log/car-jarvis-boot.log and says "ready" through the speaker, so
+# you know the Pi is working without a screen.
+# Set ANNOUNCE_READY=no in /etc/car-jarvis/jarvis.conf to boot silently.
+
+CONF=/etc/car-jarvis/jarvis.conf
+LOG=/var/log/car-jarvis-boot.log
+FIRST=/var/lib/car-jarvis/ready-once
+TTS=http://127.0.0.1:8092
+SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jellyfin"
+
+conf() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*\$/\1/p" "$CONF" 2>/dev/null | tail -n1; }
+say() { curl -fsS -m 60 -H 'Content-Type: application/json' --data "$(jq -n --arg t "$1" '{text:$t, wait:true}')" "$TTS/speak" >/dev/null; }
+
+# Wait for the speech service (it loads its voice model first).
+for _ in $(seq 1 90); do
+    curl -fsS -m 2 "$TTS/health" >/dev/null 2>&1 && break
+    sleep 2
+done
+
+if [ ! -f "$FIRST" ]; then
+    # First boot: Jellyfin's one-time setup runs now; give it time to finish.
+    for _ in $(seq 1 60); do
+        [ -s /var/lib/car-jarvis/jellyfin.env ] && break
+        sleep 5
+    done
+fi
+sleep 5  # let the network settle
+
+down=""
+for s in $SERVICES; do systemctl is-active -q "$s" || down+=" $s"; done
+host=$(hostname)
+ip=$(hostname -I | awk '{print $1}')
+wifi=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1; exit}')
+
+{
+    echo "==== $(date) ===="
+    echo "host: $host  ip: ${ip:-none}  network: ${wifi:-none}"
+    echo "not running:${down:- (none)}"
+    echo "audio output: $(curl -fsS -m 3 http://127.0.0.1:8093/state 2>/dev/null | jq -r .output 2>/dev/null)"
+    echo "mic: $(grep -m1 '^# Mic:' /etc/asound.conf 2>/dev/null | cut -c8- || echo none)"
+    echo "jellyfin set up: $([ -s /var/lib/car-jarvis/jellyfin.env ] && echo yes || echo no)"
+} >> "$LOG"
+
+[ "$(conf ANNOUNCE_READY)" = no ] && { touch "$FIRST"; exit 0; }
+
+curl -fsS -m 10 -H 'Content-Type: application/json' --data '{"kind":"done","wait":true}' "$TTS/chime" >/dev/null 2>&1
+if [ ! -f "$FIRST" ]; then
+    if [ "$wifi" = jarvis-hotspot ]; then where="I couldn't find your Wi-Fi, so I started my own hotspot."
+    elif [ -n "$wifi" ]; then where="I'm connected to $wifi."
+    else where="I'm not on a network yet."
+    fi
+    msg="Car Jarvis is set up and ready. $where You can reach me at ${host} dot local."
+    [ -n "$down" ] && msg+=" Warning: some services aren't running. Check the status page."
+    msg+=" Say hey Jarvis, then a command."
+    say "$msg" && touch "$FIRST"
+else
+    if [ -n "$down" ]; then say "Jarvis is up, but some services aren't running."
+    else say "Jarvis ready."
+    fi
+fi
+exit 0

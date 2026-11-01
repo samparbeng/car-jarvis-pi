@@ -8,9 +8,15 @@
 #
 # Needs car-jarvis.conf next to this script (copy car-jarvis.conf.example).
 # Safe to run again at any time. Log: /var/log/car-jarvis-setup.log
+#
+# build.ps1 also runs this script inside the SD card image it builds, with
+# CAR_JARVIS_IMAGE=1: then nothing is started (there's no running Pi), and
+# what needs real hardware (Jellyfin's first-run setup, sound cards) happens
+# at first boot instead.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+IMAGE=${CAR_JARVIS_IMAGE:-0}
 LOG=/var/log/car-jarvis-setup.log
 DONE_DIR=/var/lib/car-jarvis/setup-done
 APP=/opt/car-jarvis
@@ -83,6 +89,8 @@ finish() {
     mark_done "$1"
     info "done in $(( $(date +%s) - STEP_START )) s"
 }
+# live CMD...: runs CMD only on a running Pi, not while building an image.
+live() { [ "$IMAGE" = 1 ] || "$@"; }
 
 # fetch URL DEST SHA256: downloads unless DEST already has the right checksum.
 # A copy in ./downloads/ (same file name) is used instead of downloading.
@@ -128,17 +136,19 @@ done < "$HERE/car-jarvis.conf"
 cfg() { local v="CFG_$1"; printf '%s' "${!v:-${2:-}}"; }
 
 PI_HOSTNAME=$(cfg PI_HOSTNAME car-jarvis)
-LOGIN_USER=${SUDO_USER:-$(id -un 1000 2>/dev/null || echo root)}
+LOGIN_USER=${CAR_JARVIS_LOGIN_USER:-${SUDO_USER:-$(id -un 1000 2>/dev/null || echo root)}}
 LLM_MODE=$(cfg LLM auto)
 LOCAL_LLM_MODEL=$(cfg LOCAL_LLM_MODEL qwen2.5:1.5b)
 
 [[ "$PI_HOSTNAME" =~ ^[a-zA-Z0-9-]+$ ]] || die "PI_HOSTNAME can only use letters, numbers and -"
 pw=$(cfg HOTSPOT_PASSWORD); [ ${#pw} -ge 8 ] || die "HOTSPOT_PASSWORD in car-jarvis.conf must be at least 8 characters"
 [ -n "$(cfg JELLYFIN_PASSWORD)" ] || [ -s "$STATE/jellyfin.env" ] || die "JELLYFIN_PASSWORD is empty in car-jarvis.conf"
-pw=$(cfg WIFI2_PASSWORD)
-if [ -n "$(cfg WIFI2_SSID)" ] && [ ${#pw} -lt 8 ]; then
-    die "WIFI2_PASSWORD must be at least 8 characters (or leave WIFI2_SSID empty)"
-fi
+for n in WIFI WIFI2; do
+    pw=$(cfg "${n}_PASSWORD")
+    if [ -n "$(cfg "${n}_SSID")" ] && [ ${#pw} -lt 8 ]; then
+        die "${n}_PASSWORD must be at least 8 characters (or leave ${n}_SSID empty)"
+    fi
+done
 [ -z "$(cfg WIFI_COUNTRY)" ] || [[ "$(cfg WIFI_COUNTRY)" =~ ^[A-Z]{2}$ ]] || die "WIFI_COUNTRY must be two capital letters, like GB"
 
 # ---------------------------------------------------------------- preflight
@@ -147,9 +157,13 @@ c_step preflight "Checking the Pi"
 . /etc/os-release
 [ "${VERSION_CODENAME:-}" = trixie ] ||
     die "This needs Raspberry Pi OS based on Debian 13 'trixie' (found ${PRETTY_NAME:-unknown}). Flash the current Raspberry Pi OS Lite (64-bit)."
-MODEL=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo unknown)
-info "Board: $MODEL"
-[[ "$MODEL" == *"Raspberry Pi 5"* ]] || warn "This was made for a Raspberry Pi 5; continuing anyway."
+if [ "$IMAGE" = 1 ]; then
+    info "Building an SD card image"
+else
+    MODEL=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo unknown)
+    info "Board: $MODEL"
+    [[ "$MODEL" == *"Raspberry Pi 5"* ]] || warn "This was made for a Raspberry Pi 5; continuing anyway."
+fi
 info "Memory: $(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 1024 )) MB, free disk: $(df -BG --output=avail / | tail -1 | tr -d ' ')"
 [ "$(df -BM --output=avail / | tail -1 | tr -dc 0-9)" -gt 5000 ] || die "Less than 5 GB free on the SD card."
 if ! curl -fsS -o /dev/null --max-time 10 https://deb.debian.org; then
@@ -185,7 +199,8 @@ Signed-By: /etc/apt/keyrings/jellyfin.gpg
 EOF
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y jellyfin
-    systemctl enable --now jellyfin
+    systemctl enable jellyfin
+    live systemctl start jellyfin
     finish jellyfin
 fi
 
@@ -246,10 +261,13 @@ if [ "$LLM_MODE" = off ]; then
     info "LLM=off: skipping the local AI model"
 else
     if [ "$(cat /usr/local/lib/ollama/.version 2>/dev/null)" != "$OLLAMA_VERSION" ]; then rm -f "$DONE_DIR/ollama"; fi
+    if [ "$(cat /usr/local/lib/ollama/.version 2>/dev/null)" = "$OLLAMA_VERSION" ] && [ -x /usr/local/bin/ollama ]; then
+        mark_done ollama  # already installed (the image builder unpacks it directly)
+    fi
     if step ollama "Installing Ollama $OLLAMA_VERSION (downloads 1.5 GB, keeps ~60 MB; 3-10 min)"; then
         TAR=$CACHE/ollama-linux-arm64.tar.zst
         fetch "https://github.com/ollama/ollama/releases/download/$OLLAMA_VERSION/ollama-linux-arm64.tar.zst" "$TAR" "$OLLAMA_SHA256"
-        systemctl stop ollama 2>/dev/null || true
+        live systemctl stop ollama 2>/dev/null || true
         rm -rf /usr/local/lib/ollama
         # Same layout as Ollama's own installer (bin/ollama + lib/ollama under /usr/local).
         # The CUDA libraries (1.4 GB) are for NVIDIA boards; the Pi only needs the CPU ones.
@@ -269,7 +287,7 @@ c_step app "Installing Car Jarvis services and config"
 rm -rf "$APP/carjarvis" "$APP/web"
 cp -r --no-preserve=mode,ownership,timestamps "$HERE/overlay/." /
 chmod 755 /usr/local/sbin/jarvis-* /usr/local/bin/jarvis
-systemd-tmpfiles --create /etc/tmpfiles.d/car-jarvis.conf
+live systemd-tmpfiles --create /etc/tmpfiles.d/car-jarvis.conf
 
 # Live config for the services. Passwords that only setup needs stay out of it.
 # Detected sound cards from an earlier run are kept unless the config names one.
@@ -279,7 +297,7 @@ OLD_SPK=$(sed -n 's/^USB_SPEAKER=//p' "$ETC/jarvis.conf" 2>/dev/null || true)
     echo "# Car Jarvis live settings, written by setup.sh from car-jarvis.conf."
     echo "# Edit here and run 'jarvis restart' to apply."
     grep -E '^[[:space:]]*[A-Z0-9_]+[[:space:]]*=' "$HERE/car-jarvis.conf" |
-        grep -vE '^[[:space:]]*(JELLYFIN_PASSWORD|HOTSPOT_PASSWORD|WIFI2_PASSWORD|SAMBA_PASSWORD|MIC_DEVICE|USB_SPEAKER)[[:space:]]*='
+        grep -vE '^[[:space:]]*(PI_PASSWORD|WIFI_PASSWORD|JELLYFIN_PASSWORD|HOTSPOT_PASSWORD|WIFI2_PASSWORD|SAMBA_PASSWORD|MIC_DEVICE|USB_SPEAKER)[[:space:]]*='
     mic=$(cfg MIC_DEVICE auto); spk=$(cfg USB_SPEAKER auto)
     [ "$mic" = auto ] && [ -n "$OLD_MIC" ] && mic=$OLD_MIC
     [ "$spk" = auto ] && [ -n "$OLD_SPK" ] && spk=$OLD_SPK
@@ -306,29 +324,43 @@ chmod 440 /etc/sudoers.d/car-jarvis.new
 visudo -cf /etc/sudoers.d/car-jarvis.new >/dev/null || die "generated sudoers file is invalid"
 mv /etc/sudoers.d/car-jarvis.new /etc/sudoers.d/car-jarvis
 
-modprobe snd-aloop id=Loopback pcm_substreams=2 2>/dev/null || modprobe snd-aloop || warn "couldn't load the ALSA loopback module (snd-aloop)"
-udevadm control --reload-rules || true
-/usr/local/sbin/jarvis-audio-setup --no-restart || warn "audio setup failed"
+if [ "$IMAGE" != 1 ]; then  # sound cards only exist on the running Pi
+    modprobe snd-aloop id=Loopback pcm_substreams=2 2>/dev/null || modprobe snd-aloop || warn "couldn't load the ALSA loopback module (snd-aloop)"
+    udevadm control --reload-rules || true
+    /usr/local/sbin/jarvis-audio-setup --no-restart || warn "audio setup failed"
+fi
 info "installed to $APP"
 
 # ---------------------------------------------------------------- system
 c_step system "Hostname, time zone, headless boot, SSH"
-if [ "$(hostname)" != "$PI_HOSTNAME" ]; then
-    hostnamectl set-hostname "$PI_HOSTNAME"
+if [ "$(cat /etc/hostname)" != "$PI_HOSTNAME" ]; then
+    echo "$PI_HOSTNAME" > /etc/hostname
+    live hostnamectl set-hostname "$PI_HOSTNAME"
     sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$PI_HOSTNAME/" /etc/hosts
     grep -q '^127\.0\.1\.1' /etc/hosts || printf '127.0.1.1\t%s\n' "$PI_HOSTNAME" >> /etc/hosts
     info "hostname is now $PI_HOSTNAME (reachable as $PI_HOSTNAME.local)"
 fi
-if [ -n "$(cfg TIMEZONE)" ]; then
-    timedatectl set-timezone "$(cfg TIMEZONE)" || warn "unknown TIMEZONE $(cfg TIMEZONE)"
+TZ_NAME=$(cfg TIMEZONE)
+if [ -n "$TZ_NAME" ]; then
+    if [ -f "/usr/share/zoneinfo/$TZ_NAME" ]; then
+        ln -sfn "/usr/share/zoneinfo/$TZ_NAME" /etc/localtime
+        echo "$TZ_NAME" > /etc/timezone
+    else
+        warn "unknown TIMEZONE $TZ_NAME"
+    fi
 fi
-if [ -n "$(cfg WIFI_COUNTRY)" ] && command -v raspi-config >/dev/null; then
-    raspi-config nonint do_wifi_country "$(cfg WIFI_COUNTRY)" >/dev/null 2>&1 || warn "couldn't set Wi-Fi country"
+COUNTRY=$(cfg WIFI_COUNTRY)
+if [ -n "$COUNTRY" ]; then
+    # The kernel's Wi-Fi regulatory domain, read at boot (Wi-Fi stays blocked without it).
+    sed -i "s/ cfg80211.ieee80211_regdom=[A-Z]*//; s/\$/ cfg80211.ieee80211_regdom=$COUNTRY/" /boot/firmware/cmdline.txt
+    if [ "$IMAGE" != 1 ] && command -v raspi-config >/dev/null; then
+        raspi-config nonint do_wifi_country "$COUNTRY" >/dev/null 2>&1 || warn "couldn't set Wi-Fi country"
+    fi
 fi
 systemctl set-default multi-user.target >/dev/null
 systemctl enable ssh >/dev/null 2>&1 || true
 # No console autologin or desktop: everything runs as services.
-info "boots to console (multi-user.target), SSH on, time zone $(timedatectl show -p Timezone --value)"
+info "boots to console (multi-user.target), SSH on, time zone $(cat /etc/timezone 2>/dev/null || echo unchanged)"
 
 if [ -n "$(cfg SAMBA_PASSWORD)" ] && [ "$LOGIN_USER" != root ]; then
     if ! grep -q '^\[Media\]' /etc/samba/smb.conf; then
@@ -345,41 +377,112 @@ if [ -n "$(cfg SAMBA_PASSWORD)" ] && [ "$LOGIN_USER" != root ]; then
 EOF
     fi
     printf '%s\n%s\n' "$(cfg SAMBA_PASSWORD)" "$(cfg SAMBA_PASSWORD)" | smbpasswd -s -a "$LOGIN_USER" >/dev/null
-    systemctl enable --now smbd >/dev/null 2>&1
+    systemctl enable smbd >/dev/null 2>&1
+    live systemctl restart smbd
     info "network share: \\\\$PI_HOSTNAME.local\\Media (user $LOGIN_USER)"
 else
-    systemctl disable --now smbd nmbd >/dev/null 2>&1 || true
+    systemctl disable smbd nmbd >/dev/null 2>&1 || true
+    live systemctl stop smbd nmbd >/dev/null 2>&1 || true
 fi
 
 # ---------------------------------------------------------------- network
-c_step network "Fallback hotspot and extra Wi-Fi"
-# Built with nmcli so NetworkManager stores it properly; doesn't touch the current connection.
-nmcli connection delete jarvis-hotspot >/dev/null 2>&1 || true
-nmcli connection add type wifi ifname wlan0 con-name jarvis-hotspot autoconnect no \
-    ssid "$(cfg HOTSPOT_SSID Car-Jarvis)" mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
-    wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp \
-    wifi-sec.psk "$(cfg HOTSPOT_PASSWORD)" ipv4.method shared ipv4.addresses 192.168.4.1/24 ipv6.method disabled >/dev/null
+c_step network "Wi-Fi and fallback hotspot"
+# Written as NetworkManager connection files, so this works in an image too.
+# It doesn't touch the connection you're using right now.
+NMDIR=/etc/NetworkManager/system-connections
+install -d -m 700 "$NMDIR"
+nm_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/;/\\;/g'; }
+nm_uuid() {  # keeps a connection's ID across reruns
+    sed -n 's/^uuid=//p' "$NMDIR/$1.nmconnection" 2>/dev/null | grep . || cat /proc/sys/kernel/random/uuid
+}
+write_wifi() {  # write_wifi NAME SSID PASSWORD PRIORITY
+    local f="$NMDIR/$1.nmconnection" uuid
+    uuid=$(nm_uuid "$1")
+    cat > "$f.new" <<EOF
+[connection]
+id=$1
+uuid=$uuid
+type=wifi
+interface-name=wlan0
+autoconnect=true
+autoconnect-priority=$4
+
+[wifi]
+mode=infrastructure
+ssid=$(nm_escape "$2")
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk=$(nm_escape "$3")
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+EOF
+    chmod 600 "$f.new"; mv "$f.new" "$f"
+}
+uuid=$(nm_uuid jarvis-hotspot)
+cat > "$NMDIR/jarvis-hotspot.nmconnection.new" <<EOF
+[connection]
+id=jarvis-hotspot
+uuid=$uuid
+type=wifi
+interface-name=wlan0
+autoconnect=false
+
+[wifi]
+mode=ap
+ssid=$(nm_escape "$(cfg HOTSPOT_SSID Car-Jarvis)")
+band=bg
+channel=6
+
+[wifi-security]
+key-mgmt=wpa-psk
+proto=rsn
+pairwise=ccmp
+group=ccmp
+psk=$(nm_escape "$(cfg HOTSPOT_PASSWORD)")
+
+[ipv4]
+method=shared
+address1=192.168.4.1/24
+
+[ipv6]
+method=disabled
+EOF
+chmod 600 "$NMDIR/jarvis-hotspot.nmconnection.new"
+mv "$NMDIR/jarvis-hotspot.nmconnection.new" "$NMDIR/jarvis-hotspot.nmconnection"
 info "hotspot: '$(cfg HOTSPOT_SSID Car-Jarvis)' at 192.168.4.1 (starts only when no saved Wi-Fi is in range)"
+if [ -n "$(cfg WIFI_SSID)" ]; then
+    write_wifi jarvis-wifi "$(cfg WIFI_SSID)" "$(cfg WIFI_PASSWORD)" 10
+    info "Wi-Fi saved: $(cfg WIFI_SSID)"
+fi
 if [ -n "$(cfg WIFI2_SSID)" ]; then
-    nmcli connection delete jarvis-wifi2 >/dev/null 2>&1 || true
-    nmcli connection add type wifi ifname wlan0 con-name jarvis-wifi2 autoconnect yes \
-        ssid "$(cfg WIFI2_SSID)" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$(cfg WIFI2_PASSWORD)" >/dev/null
+    write_wifi jarvis-wifi2 "$(cfg WIFI2_SSID)" "$(cfg WIFI2_PASSWORD)" 5
     info "second Wi-Fi saved: $(cfg WIFI2_SSID)"
 fi
-info "saved Wi-Fi: $(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' | paste -sd, -)"
+live nmcli connection reload || true
+[ "$IMAGE" = 1 ] || info "saved Wi-Fi: $(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' | paste -sd, -)"
 
 # ---------------------------------------------------------------- services
 c_step services "Enabling and starting services"
-systemctl daemon-reload
-ENABLE="$JARVIS_SERVICES jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
+live systemctl daemon-reload
+ENABLE="$JARVIS_SERVICES jarvis-ready jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
 [ "$LLM_MODE" != off ] && ENABLE+=" ollama"
-[ "$LLM_MODE" = off ] && systemctl disable --now ollama >/dev/null 2>&1 || true
+if [ "$LLM_MODE" = off ]; then
+    systemctl disable ollama >/dev/null 2>&1 || true
+    live systemctl stop ollama >/dev/null 2>&1 || true
+fi
 # shellcheck disable=SC2086
 systemctl enable $ENABLE jarvis-jellyfin-setup >/dev/null 2>&1 || warn "couldn't enable all of: $ENABLE"
-systemctl restart avahi-daemon bluealsa 2>/dev/null || true
-# shellcheck disable=SC2086
-systemctl restart $JARVIS_SERVICES || warn "some Car Jarvis services didn't start (the self-test below shows which)"
-[ "$LLM_MODE" != off ] && systemctl restart ollama
+if [ "$IMAGE" != 1 ]; then
+    systemctl restart avahi-daemon bluealsa 2>/dev/null || true
+    # shellcheck disable=SC2086
+    systemctl restart $JARVIS_SERVICES || warn "some Car Jarvis services didn't start (the self-test below shows which)"
+    [ "$LLM_MODE" != off ] && systemctl restart ollama
+fi
 info "enabled: $ENABLE"
 
 # ---------------------------------------------------------------- local AI model
@@ -387,12 +490,32 @@ if [ "$LLM_MODE" != off ]; then
     if [ -f "$DONE_DIR/llm-model" ] && [ "$(cat "$DONE_DIR/llm-model.name" 2>/dev/null)" != "$LOCAL_LLM_MODEL" ]; then
         rm -f "$DONE_DIR/llm-model"
     fi
+    # Ollama keeps each model's manifest at manifests/<registry>/<namespace>/<name>/<tag>.
+    name=${LOCAL_LLM_MODEL%%:*} tag=${LOCAL_LLM_MODEL#*:}
+    [ "$tag" = "$LOCAL_LLM_MODEL" ] && tag=latest
+    [[ "$name" == */* ]] || name="library/$name"
+    MANIFEST=/var/lib/ollama/models/manifests/registry.ollama.ai/$name/$tag
     if step llm-model "Downloading the local AI model $LOCAL_LLM_MODEL (~1 GB, 2-10 min)"; then
-        for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/ >/dev/null 2>&1 && break; sleep 1; done
-        OLLAMA_HOST=127.0.0.1:11434 /usr/local/bin/ollama pull "$LOCAL_LLM_MODEL"
+        if [ -f "$MANIFEST" ]; then
+            info "already downloaded"
+        elif [ "$IMAGE" = 1 ]; then
+            die "the image builder should have downloaded $LOCAL_LLM_MODEL"
+        else
+            for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/ >/dev/null 2>&1 && break; sleep 1; done
+            OLLAMA_HOST=127.0.0.1:11434 /usr/local/bin/ollama pull "$LOCAL_LLM_MODEL"
+        fi
         echo "$LOCAL_LLM_MODEL" > "$DONE_DIR/llm-model.name"
         finish llm-model
     fi
+fi
+
+if [ "$IMAGE" = 1 ]; then
+    # Jellyfin's account, library and API key are made by jarvis-jellyfin-setup at
+    # first boot; sound cards are found by jarvis-audio-setup; jarvis-ready says
+    # "ready" through the speaker once everything is up.
+    echo
+    echo "Car Jarvis is installed in the image. First boot finishes Jellyfin and audio setup."
+    exit 0
 fi
 
 # ---------------------------------------------------------------- jellyfin setup

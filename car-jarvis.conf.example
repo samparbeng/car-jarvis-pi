@@ -1,21 +1,40 @@
-# Car Jarvis settings. Copy this file to car-jarvis.conf, fill it in, then run
-# setup.sh on the Pi. car-jarvis.conf holds passwords: don't share or commit it.
+# Car Jarvis settings. Copy this file to car-jarvis.conf and fill it in, then
+# either build a ready-to-flash image with .\build.ps1 (recommended), or run
+# setup.sh on a Pi you flashed yourself. car-jarvis.conf holds passwords:
+# don't share or commit it. The image you build contains them too.
 #
-# Your Wi-Fi, user name, password and SSH are set in Raspberry Pi Imager when
-# you flash the card (see README), not here.
-#
-# After setup, the live copy is /etc/car-jarvis/jarvis.conf on the Pi. Edit it
-# there and run "jarvis restart" to apply most changes; rerun setup.sh for
-# the hotspot, hostname and Jellyfin settings.
+# After installing, the live copy is /etc/car-jarvis/jarvis.conf on the Pi. Edit
+# it there and run "jarvis restart" to apply most changes; rerun
+# "sudo bash ~/car-jarvis-pi/setup.sh" for Wi-Fi, hotspot and hostname changes.
+
+# ---- Login (image builds; with setup.sh you set these in Raspberry Pi Imager) ----
+# Your user name for SSH, lowercase (not "jarvis", which the services use).
+PI_USER=jarvis-admin
+# At least 8 characters. Needed for SSH and sudo.
+PI_PASSWORD=
+# Optional: your SSH public key (the one line in C:\Users\<you>\.ssh\id_ed25519.pub),
+# so you can log in without typing the password.
+SSH_PUBLIC_KEY=
+# Language and keyboard layout (there's no keyboard, but these are set anyway).
+LOCALE=en_GB.UTF-8
+KEYBOARD_LAYOUT=gb
 
 # ---- The Pi ----
-# Name on the network: the Pi is reachable as <name>.local. Use the same name
-# you typed in Raspberry Pi Imager.
+# Name on the network: the Pi is reachable as <name>.local. With setup.sh, use
+# the same name you typed in Raspberry Pi Imager.
 PI_HOSTNAME=car-jarvis
-# Time zone (e.g. Europe/London, America/New_York). Empty = keep Imager's.
-TIMEZONE=
-# Two-letter Wi-Fi country code (e.g. GB, US, GH). Empty = keep Imager's.
-WIFI_COUNTRY=
+# Time zone (e.g. Europe/London, America/New_York, Africa/Accra).
+# Empty = keep what's there (UTC on a built image).
+TIMEZONE=Europe/London
+# Two-letter Wi-Fi country code (e.g. GB, US, GH). Required for image builds:
+# the Pi keeps Wi-Fi switched off until it knows the country.
+WIFI_COUNTRY=GB
+
+# ---- Wi-Fi (image builds; with setup.sh, Imager already saved one) ----
+# The network the Pi joins at home, e.g. your home Wi-Fi or your phone's hotspot.
+WIFI_SSID=
+# At least 8 characters.
+WIFI_PASSWORD=
 
 # ---- Fallback hotspot ----
 # When none of your saved Wi-Fi networks is in range (e.g. in the car), the Pi
@@ -28,8 +47,8 @@ HOTSPOT_PASSWORD=
 HOTSPOT_RETRY_MINUTES=5
 
 # ---- A second Wi-Fi network (optional) ----
-# Imager only saves one network. Put your phone's hotspot here, for example,
-# so the Pi gets internet in the car when your phone shares it.
+# E.g. your phone's hotspot, so the Pi gets internet in the car when your phone
+# shares it. The first network wins when both are in range.
 WIFI2_SSID=
 WIFI2_PASSWORD=
 
@@ -91,3 +110,6 @@ UNITS=metric
 # Empty = open to anyone on the same network. Set a password to require a login
 # (user name: jarvis).
 WEB_PASSWORD=
+# Say "Jarvis ready" through the speaker each time the Pi has finished
+# starting (the first boot gives a longer message with its address). yes or no.
+ANNOUNCE_READY=yes

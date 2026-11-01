@@ -1,0 +1,12 @@
+[Unit]
+Description=Car Jarvis: say "ready" through the speaker once everything is up
+After=jarvis-tts.service jarvis-output.service jarvis-network.service jellyfin.service
+Wants=jarvis-tts.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jarvis-ready
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target
