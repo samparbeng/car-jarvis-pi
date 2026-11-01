@@ -1,0 +1,59 @@
+#!/bin/bash
+# Writes a plain-text health report to the SD card's boot partition
+# (/boot/firmware/car-jarvis-status.txt), which Windows and macOS can read.
+# It runs from early in every boot and rewrites the report at 0 s, 90 s,
+# 4 min and 10 min, so a Pi with no screen, network or speaker can still be
+# diagnosed: power it off, put the card in a PC and open the file.
+
+OUT=/boot/firmware/car-jarvis-status.txt
+SERVICES="NetworkManager jarvis-network avahi-daemon ssh jellyfin jarvis-jellyfin-setup ollama bluetooth bluealsa
+jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web
+jarvis-bluetooth jarvis-ready"
+
+report() {
+    local stage=$1
+    echo "Car Jarvis status report  ($stage)"
+    echo "written: $(date '+%Y-%m-%d %H:%M:%S %Z')   uptime: $(cut -d' ' -f1 /proc/uptime) s   boot id: $(cat /proc/sys/kernel/random/boot_id)"
+    echo "host: $(cat /etc/hostname)   system state: $(systemctl is-system-running 2>/dev/null)"
+    echo "power (0x0 = fine): $(vcgencmd get_throttled 2>/dev/null)"
+    echo "kernel command line: $(cat /proc/cmdline)"
+    echo
+    echo "== network =="
+    rfkill list 2>&1 | sed 's/^/  /'
+    ip -br addr 2>&1 | sed 's/^/  /'
+    nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device 2>&1 | sed 's/^/  device: /'
+    nmcli -t -f NAME,TYPE,AUTOCONNECT connection show 2>&1 | sed 's/^/  saved: /'
+    echo "  Wi-Fi networks the Pi can see:"
+    nmcli -t -f SSID,SIGNAL,SECURITY,CHAN device wifi list 2>&1 | head -15 | sed 's/^/    /'
+    echo
+    echo "== services =="
+    for s in $SERVICES; do
+        printf '  %-24s %-10s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null)" "$(systemctl is-enabled "$s" 2>/dev/null)"
+    done
+    echo "  failed units:"
+    systemctl --failed --no-legend --no-pager 2>&1 | sed 's/^/    /'
+    echo "  still waiting to start:"
+    systemctl list-jobs --no-legend --no-pager 2>&1 | head -20 | sed 's/^/    /'
+    echo
+    echo "== Wi-Fi log (NetworkManager, jarvis-network) =="
+    journalctl -b --no-pager -o short-monotonic -u NetworkManager -u jarvis-network 2>&1 | tail -60 | sed 's/^/  /'
+    echo
+    echo "== warnings and errors this boot =="
+    journalctl -b --no-pager -o short-monotonic -p warning 2>&1 | tail -120 | sed 's/^/  /'
+    echo
+    echo "== end of the previous boot =="
+    journalctl -b -1 --no-pager -o short-monotonic -n 60 2>&1 | sed 's/^/  /'
+}
+
+write() {
+    local tmp=$OUT.tmp
+    report "$1" > "$tmp" 2>&1 || true
+    mv -f "$tmp" "$OUT"
+    sync
+}
+
+write "boot started"
+for wait in 90 150 360; do
+    sleep "$wait"
+    write "$(( $(cut -d. -f1 /proc/uptime) / 60 )) min after boot"
+done

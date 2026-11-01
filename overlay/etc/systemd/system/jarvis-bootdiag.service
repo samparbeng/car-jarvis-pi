@@ -1,0 +1,15 @@
+[Unit]
+Description=Car Jarvis: write a status report to the SD card's boot partition
+# Starts as early as possible, so it reports even if the boot gets stuck later.
+DefaultDependencies=no
+RequiresMountsFor=/boot/firmware /var/log
+After=local-fs.target systemd-journald.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+ExecStart=/usr/local/sbin/jarvis-bootdiag
+Nice=10
+
+[Install]
+WantedBy=sysinit.target

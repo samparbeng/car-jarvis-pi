@@ -288,6 +288,9 @@ rm -rf "$APP/carjarvis" "$APP/web"
 cp -r --no-preserve=mode,ownership,timestamps "$HERE/overlay/." /
 chmod 755 /usr/local/sbin/jarvis-* /usr/local/bin/jarvis
 live systemd-tmpfiles --create /etc/tmpfiles.d/car-jarvis.conf
+# Keep the system log across reboots (journald.conf.d/car-jarvis.conf), so the
+# end of a failed boot can still be read afterwards.
+install -d -m 2755 -g systemd-journal /var/log/journal
 
 # Live config for the services. Passwords that only setup needs stay out of it.
 # Detected sound cards from an earlier run are kept unless the config names one.
@@ -357,10 +360,54 @@ if [ -n "$COUNTRY" ]; then
         raspi-config nonint do_wifi_country "$COUNTRY" >/dev/null 2>&1 || warn "couldn't set Wi-Fi country"
     fi
 fi
-systemctl set-default multi-user.target >/dev/null
+# A fresh Raspberry Pi OS card keeps the Wi-Fi radio switched off (rfkill, and
+# NetworkManager's own "wireless enabled" switch) until its setup tools set
+# the country. Switch both on for good.
+install -d /var/lib/systemd/rfkill /var/lib/NetworkManager
+for f in /var/lib/systemd/rfkill/*wlan*; do [ -e "$f" ] && echo 0 > "$f"; done
+NMSTATE=/var/lib/NetworkManager/NetworkManager.state
+[ -f "$NMSTATE" ] || printf '[main]\n' > "$NMSTATE"
+for k in NetworkingEnabled WirelessEnabled; do
+    if grep -q "^$k=" "$NMSTATE"; then sed -i "s/^$k=.*/$k=true/" "$NMSTATE"; else echo "$k=true" >> "$NMSTATE"; fi
+done
+live rfkill unblock wifi 2>/dev/null || true
+live nmcli radio wifi on 2>/dev/null || true
+
 systemctl enable ssh >/dev/null 2>&1 || true
-# No console autologin or desktop: everything runs as services.
-info "boots to console (multi-user.target), SSH on, time zone $(cat /etc/timezone 2>/dev/null || echo unchanged)"
+if [ -x /usr/sbin/lightdm ] && [ "$(cfg DESKTOP yes)" != no ]; then
+    # Desktop, logged in automatically as the login user.
+    systemctl set-default graphical.target >/dev/null
+    LDM=/etc/lightdm/lightdm.conf
+    if grep -q '^\[Seat:\*\]' "$LDM"; then
+        sed -i '/^\[Seat:\*\]/,/^\[/{/^#\{0,1\}autologin-user=/d}' "$LDM"
+        sed -i "/^\[Seat:\*\]/a autologin-user=$LOGIN_USER" "$LDM"
+    else
+        printf '\n[Seat:*]\nautologin-user=%s\n' "$LOGIN_USER" >> "$LDM"
+    fi
+    # A virtual screen, so the desktop exists (and shows over VNC) with no monitor plugged in.
+    RES=$(cfg SCREEN_RESOLUTION 1920x1080)
+    sed -i "s/ video=HDMI-A-1:[^ ]*//; s/\$/ video=HDMI-A-1:${RES}@60D/" /boot/firmware/cmdline.txt
+    # The voice services use the sound cards and Bluetooth audio directly. The
+    # desktop's own sound server (PipeWire) would take them over, so it stays off.
+    systemctl --global mask pipewire.socket pipewire.service wireplumber.service \
+        pipewire-pulse.socket pipewire-pulse.service >/dev/null 2>&1 || true
+    BOOTS="the desktop (graphical.target, automatic login as $LOGIN_USER, ${RES} virtual screen)"
+    if [ "$(cfg VNC yes)" != no ]; then
+        # Raspberry Pi's VNC server for its Wayland desktop; viewers log in with the Pi user's password.
+        dpkg -s wayvnc >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y wayvnc
+        if systemctl cat wayvnc.service >/dev/null 2>&1; then
+            systemctl enable wayvnc.service >/dev/null 2>&1
+        else
+            SUDO_USER=$LOGIN_USER raspi-config nonint do_vnc 0 >/dev/null 2>&1 || warn "couldn't turn on VNC"
+        fi
+        live systemctl restart wayvnc 2>/dev/null || true
+        BOOTS+=", VNC on port 5900"
+    fi
+else
+    systemctl set-default multi-user.target >/dev/null
+    BOOTS="the console (multi-user.target, no desktop)"
+fi
+info "boots to $BOOTS; SSH on; time zone $(cat /etc/timezone 2>/dev/null || echo unchanged)"
 
 if [ -n "$(cfg SAMBA_PASSWORD)" ] && [ "$LOGIN_USER" != root ]; then
     if ! grep -q '^\[Media\]' /etc/samba/smb.conf; then
@@ -469,7 +516,7 @@ live nmcli connection reload || true
 # ---------------------------------------------------------------- services
 c_step services "Enabling and starting services"
 live systemctl daemon-reload
-ENABLE="$JARVIS_SERVICES jarvis-ready jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
+ENABLE="$JARVIS_SERVICES jarvis-ready jarvis-bootdiag jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
 [ "$LLM_MODE" != off ] && ENABLE+=" ollama"
 if [ "$LLM_MODE" = off ]; then
     systemctl disable ollama >/dev/null 2>&1 || true

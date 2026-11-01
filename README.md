@@ -6,7 +6,7 @@ Everything basic works with no signal. Weather and the cloud AI are used only wh
 
 There are two ways to install it. Both end with the same Pi, where every service starts at boot with nobody logged in.
 
-- **Build a ready-to-flash image (recommended, fully automated).** `.\build.ps1` on your PC builds `output\car-jarvis.img`: Raspberry Pi OS Lite with your Wi-Fi, login, SSH and all of Car Jarvis already installed. Flash it, power the Pi, and after a few minutes it says "Car Jarvis is set up and ready" through the speaker.
+- **Build a ready-to-flash image (recommended, fully automated).** `.\build.ps1` on your PC builds `output\car-jarvis.img`: Raspberry Pi OS **with the full desktop**, your Wi-Fi, login, SSH, **VNC remote desktop** and all of Car Jarvis already installed. Flash it, power the Pi, and after a few minutes you can see its desktop from your PC or phone over VNC, and it says "Car Jarvis is set up and ready" through the speaker.
 - **Install over SSH.** Flash plain Raspberry Pi OS Lite with Raspberry Pi Imager, copy this folder to the Pi and run `setup.sh`. The image builder runs this same script inside the image.
 
 - [What you need](#what-you-need)
@@ -63,11 +63,11 @@ In PowerShell, in this folder (with Docker Desktop running):
 
 It takes **30–60 minutes** the first time; later builds reuse the downloads in `work\`. It:
 
-1. downloads Raspberry Pi OS Lite (64-bit, current release) and every model and program, checking each checksum,
-2. sets up your login, SSH key, Wi-Fi, hotspot, hostname, time zone, locale and keyboard (what Imager's customisation would do),
+1. downloads Raspberry Pi OS with Desktop (64-bit, current release; set `BASE_IMAGE=lite` for no desktop) and every model and program, checking each checksum,
+2. sets up your login, SSH key, Wi-Fi (switched on, which a fresh card isn't), hotspot, hostname, time zone, locale and keyboard (what Imager's customisation would do), plus the desktop with automatic login, a virtual screen for when no monitor is plugged in, and VNC,
 3. runs `setup.sh` inside the image under ARM emulation, installing Jellyfin, the voice assistant, Ollama with the local AI model, and all the services,
 4. checks the result (services enabled at boot, Python voice libraries load, the wake-word model runs, Ollama sees the AI model) and writes `output\car-jarvis-build-report.txt`,
-5. shrinks the image to about 5.6 GB: `output\car-jarvis.img`, with `car-jarvis.img.sha256` and the full log `output\build.log`.
+5. shrinks the image to about 9 GB (about 5.6 GB with `BASE_IMAGE=lite`): `output\car-jarvis.img`, with `car-jarvis.img.sha256` and the full log `output\build.log`.
 
 Only one build can run at a time. If it stops, run it again; downloads are kept. To build with another settings file: `.\build.ps1 -Config other.conf`.
 
@@ -76,8 +76,9 @@ Only one build can run at a time. If it stops, run it again; downloads are kept.
 1. Open Raspberry Pi Imager. **Device:** Raspberry Pi 5. **Operating system:** scroll down to **Use custom** and pick `output\car-jarvis.img`. **Storage:** your SD card.
 2. When Imager asks about **OS customisation, choose No**: everything is already in the image (and the image doesn't read Imager's settings, so they'd do nothing).
 3. Write the card, put it in the Pi, plug in the USB mic and speaker, and power it.
-4. Wait **3–5 minutes**. The first boot grows the file system to fill the card (it may reboot once for this), makes the Pi's own SSH keys, and finishes Jellyfin's setup. Then you hear a chime and **"Car Jarvis is set up and ready…"**, with the network it joined.
+4. Wait **3–6 minutes**. The first boot grows the file system to fill the card (it may reboot once for this), makes the Pi's own SSH keys, and finishes Jellyfin's setup. Then you hear a chime and **"Car Jarvis is set up and ready…"**, with the network it joined.
 5. Open `http://car-jarvis.local/` on a phone or laptop on the same Wi-Fi, or `ssh <PI_USER>@car-jarvis.local`.
+6. **See the desktop:** install [RealVNC Viewer](https://www.realvnc.com/en/connect/download/viewer/) on your PC or phone, connect to `car-jarvis.local` (or the Pi's IP address), and log in with `PI_USER` / `PI_PASSWORD`. You get the Pi's full desktop, with a terminal, file manager and browser. TigerVNC Viewer 1.13 or newer also works.
 
 Every later boot ends with a short "Jarvis ready" (set `ANNOUNCE_READY=no` to turn it off). A boot report is in `/var/log/car-jarvis-boot.log`. The project folder with your settings is in `~/car-jarvis-pi` on the Pi; to change Wi-Fi or other settings later, edit `~/car-jarvis-pi/car-jarvis.conf` and run `sudo bash ~/car-jarvis-pi/setup.sh`.
 
@@ -255,7 +256,8 @@ Check each over SSH after the first boot (image) or after setup (SSH route), and
 
 | Check | Command | Expected |
 |---|---|---|
-| Boots to console, no desktop or wizard | `systemctl get-default` | `multi-user.target` |
+| Boots to the desktop, no setup wizard | `systemctl get-default` | `graphical.target` (`multi-user.target` with `BASE_IMAGE=lite`) |
+| VNC | `systemctl is-active wayvnc`, then connect with RealVNC Viewer to `car-jarvis.local` | `active`; you see the desktop |
 | Reachable by name | from the PC: `ping car-jarvis.local` | replies |
 | SSH starts at boot | `systemctl is-enabled ssh` | `enabled` |
 | Time zone and locale | `timedatectl; locale` | your time zone and locale |
@@ -289,6 +291,14 @@ Work down the list:
 6. **Plug in Ethernet.** The Pi 5 has a network port; with a cable to the router it gets an address even if Wi-Fi fails, and `car-jarvis.local` works over the cable too.
 7. **SSH route: check Imager wrote your settings.** Put the card in the PC and open its `bootfs` drive: `user-data` and `network-config` should list your hostname and Wi-Fi. (The built image doesn't use these files.)
 8. **Power.** A weak supply can stop the Wi-Fi chip or reboot the Pi in a loop. The Pi's green LED should flicker during boot and then mostly stay on. Use the official 27 W supply for setup.
+
+### Read the Pi's status report (no network, screen or speaker needed)
+
+At every start the Pi writes `car-jarvis-status.txt` to the SD card's **bootfs** partition, and updates it after 1½, 4 and 10 minutes: network state, the Wi-Fi networks it can see, which services are running or failed, and the log's warnings, including the end of the previous start.
+
+1. Unplug the Pi, wait a few seconds, and put the SD card in your PC.
+2. Open the **bootfs** drive in File Explorer and open `car-jarvis-status.txt`. If no bootfs drive appears, right-click Start, choose **Disk Management**, right-click the 512 MB FAT32 partition on the SD card, choose **Change Drive Letter and Paths…** → **Add**, and pick a letter.
+3. If the file isn't there at all, the Pi never got as far as starting Linux: rewrite the card, or try another card.
 
 ### Setup failed
 
@@ -332,7 +342,11 @@ Each part is a systemd service, enabled at boot, running as the `jarvis` system 
 | `jarvis-web` | Status and test page on port 80 |
 | `jarvis-jellyfin-setup` | One-time Jellyfin account, library and API key (skips itself afterwards) |
 | `jarvis-ready` | At each boot, once everything is up: writes `/var/log/car-jarvis-boot.log` and says "ready" through the speaker |
+| `jarvis-bootdiag` | From early in each boot: writes `car-jarvis-status.txt` to the SD card's boot partition, readable on any PC |
+| `lightdm`, `wayvnc` | Desktop with automatic login; VNC server on port 5900 |
 | `jellyfin`, `ollama`, `bluealsa`, `avahi-daemon`, `ssh` | Music server, local AI, Bluetooth audio, `.local` names, SSH |
+
+The desktop (Raspberry Pi OS's own, with automatic login and `wayvnc` for VNC) is there to look at and work on the Pi. Car Jarvis doesn't depend on it: the voice services run whether or not anyone is logged in. The desktop's own sound server (PipeWire) is switched off, because the voice services use the sound cards and Bluetooth audio directly; so desktop apps have no sound.
 
 All sound plays into an ALSA loopback mixer and `jarvis-output` copies it to the real output. That's because the Bluetooth audio layer in Debian 13 (bluez-alsa 4.3) can't take two players at once (music plus the voice). It also means unplugging the speaker or losing Bluetooth never crashes the player, and the output can switch while music plays.
 
@@ -348,7 +362,7 @@ Memory on a 4 GB Pi (approximate, with Jellyfin idle):
 | Text-to-speech | Piper **en_GB "Alan" medium** (63 MB) | ~150 MB | Natural British male voice (fitting for "Jarvis"); much faster than real time on a Pi 5. |
 | Music | Jellyfin + mpv | ~300 MB + 50 MB | |
 
-Peak use is roughly 2.5 GB with the local AI loaded, leaving room for Jellyfin and the system (plus Raspberry Pi OS's compressed swap).
+The desktop adds roughly 400–600 MB. Peak use is roughly 3 GB with the local AI loaded, leaving room for Jellyfin and the system (plus Raspberry Pi OS's compressed swap).
 
 ### Files
 
@@ -371,14 +385,15 @@ Models live in `/opt/car-jarvis/models`, state (volume, paired car, Jellyfin API
 
 Tested on a Windows laptop in Docker, without a Pi:
 
-- **A full image build** with a dummy settings file: `.\build.ps1` finished in 20 minutes (with downloads already cached) and produced a 5.6 GB image. `setup.sh` ran every step inside the image under ARM emulation. The builder's own check then found all services enabled, the Python voice libraries loading, the wake-word model running, and Ollama listing the `qwen2.5:1.5b` model.
+- **A full image build** with a dummy settings file (Lite edition): `.\build.ps1` finished in 20 minutes (with downloads already cached) and produced a 5.6 GB image. `setup.sh` ran every step inside the image under ARM emulation. The builder's own check then found all services enabled, the Python voice libraries loading, the wake-word model running, and Ollama listing the `qwen2.5:1.5b` model.
 - **A separate read-only inspection of that image file** (55 checks, all passed): the file system is clean; the first-boot state is untouched (the file system grows to fill the card, and each Pi makes its own SSH keys); the login user, SSH key, hostname, time zone, locale, Wi-Fi country, saved Wi-Fi (with special characters in the password) and hotspot are set; the setup wizard and cloud-init are off; every service is enabled at boot; the live config holds no passwords; models, Jellyfin and Ollama (CPU libraries only) are in place; no build leftovers.
+- **The desktop edition built with your real settings**: 16 minutes, 9.2 GB. A read-only inspection of that image passed every check: it boots to the desktop with automatic login as your user, has a 1920×1080 virtual screen, the VNC server is enabled, the Wi-Fi radio is switched on, your Wi-Fi networks and the hotspot are saved, the status report and persistent logs are on, the desktop's sound server is off, and everything from the Lite checks above still holds. Raspberry Pi's setup-wizard account is removed by its own service at first boot.
 - `bash test/run-tests.sh` runs the real voice pipeline with the real models in a Python 3.13 container: Piper speaks "Hey Jarvis… what time is it?", that audio is fed in as a fake microphone, and it goes through wake word → speech-to-text → assistant → spoken reply. It also checks that the wake word ignores other sentences, the command routing for 20 phrases, volume control, and the status page's API (status, command, mic test). All 32 checks pass.
 - Every pinned download URL was fetched and its checksum matched. All shell scripts pass shellcheck.
 
 Only testable on the Pi with real hardware:
 
-- Booting the image: first-boot resize, joining your Wi-Fi, Jellyfin's automatic setup, and the spoken "ready" message.
+- Booting the image: first-boot resize, joining your Wi-Fi, Jellyfin's automatic setup, the spoken "ready" message, and the desktop and VNC. (A first Lite card booted but didn't join the Wi-Fi; the cause wasn't confirmed. This build switches the Wi-Fi radio on explicitly and adds the status report to find out if it happens again.)
 - Your USB mic and speaker, the ALSA loopback mixing, and Bluetooth pairing with your car stereo.
 - Wake-word reliability with a real voice, road noise and music playing (the threshold may need tuning).
 - The fallback hotspot and the Wi-Fi retry.

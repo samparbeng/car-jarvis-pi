@@ -113,3 +113,15 @@ WEB_PASSWORD=
 # Say "Jarvis ready" through the speaker each time the Pi has finished
 # starting (the first boot gives a longer message with its address). yes or no.
 ANNOUNCE_READY=yes
+
+# ---- Desktop and VNC (image builds) ----
+# desktop: Raspberry Pi OS with the full desktop (recommended: you can see and
+#          use the Pi over VNC). lite: no desktop, console only, less memory.
+BASE_IMAGE=desktop
+# With the desktop image: start the desktop at boot, logged in as PI_USER. yes or no.
+DESKTOP=yes
+# VNC remote desktop on port 5900. Connect with RealVNC Viewer (or TigerVNC) to
+# car-jarvis.local and log in as PI_USER with PI_PASSWORD. yes or no.
+VNC=yes
+# Size of the virtual screen used when no monitor is plugged in.
+SCREEN_RESOLUTION=1920x1080

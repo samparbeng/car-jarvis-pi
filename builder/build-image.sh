@@ -18,7 +18,8 @@ MODELS_CACHE=$WORK/ollama-models
 OUT_DIR=$BUILD/output
 TMP_IMG=/var/tmp/car-jarvis.img   # built on the container's own disk (much faster than the Windows folder)
 ROOT=/mnt/root
-BASE_URL=https://downloads.raspberrypi.com/raspios_lite_arm64_latest
+URL_DESKTOP=https://downloads.raspberrypi.com/raspios_arm64_latest
+URL_LITE=https://downloads.raspberrypi.com/raspios_lite_arm64_latest
 EXTRA_MB=6500        # room for everything setup.sh installs; trimmed again at the end
 SLACK_MB=600         # free space left in the finished image; the Pi grows it to the card on first boot
 
@@ -47,6 +48,12 @@ LOCALE=$(cfg LOCALE en_GB.UTF-8)
 KEYMAP=$(cfg KEYBOARD_LAYOUT gb)
 LLM_MODE=$(cfg LLM auto)
 LLM_MODEL=$(cfg LOCAL_LLM_MODEL qwen2.5:1.5b)
+EDITION=$(cfg BASE_IMAGE desktop)
+case "$EDITION" in
+    desktop) BASE_URL=$URL_DESKTOP BASE=$WORK/base-desktop.img.xz BASE_LABEL="Raspberry Pi OS with Desktop (64-bit)" ;;
+    lite) BASE_URL=$URL_LITE BASE=$WORK/base.img.xz BASE_LABEL="Raspberry Pi OS Lite (64-bit)" ;;
+    *) die "BASE_IMAGE must be desktop or lite" ;;
+esac
 
 [[ "$PI_USER" =~ ^[a-z][a-z0-9_-]*$ ]] || die "PI_USER must be set: lowercase letters/numbers, starting with a letter (e.g. jarvis-admin)"
 [ "$PI_USER" != jarvis ] && [ "$PI_USER" != ollama ] || die "PI_USER can't be 'jarvis' or 'ollama' (those are service accounts)"
@@ -81,14 +88,14 @@ get() {  # get URL FILE SHA256
 }
 
 log "Downloading (cached in work/ for the next build)"
-if [ ! -f "$WORK/base.img.xz" ]; then
+if [ ! -f "$BASE" ]; then
     url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$BASE_URL")
-    info "Raspberry Pi OS Lite (64-bit): $(basename "$url")"
+    info "$BASE_LABEL: $(basename "$url")"
     sum=$(curl -fsSL "$url.sha256" | cut -d' ' -f1)
-    get "$url" "$WORK/base.img.xz" "$sum"
-    basename "$url" > "$WORK/base.img.name"
+    get "$url" "$BASE" "$sum"
+    basename "$url" > "$BASE.name"
 else
-    info "Raspberry Pi OS Lite (64-bit): cached ($(cat "$WORK/base.img.name" 2>/dev/null || echo base.img.xz))"
+    info "$BASE_LABEL: cached ($(cat "$BASE.name" 2>/dev/null || basename "$BASE"))"
 fi
 get "$VOSK_URL" "$DL/vosk-model-small-en-us-0.15.zip" "$VOSK_SHA256"
 get "$PIPER_URL.onnx" "$DL/en_GB-alan-medium.onnx" "$PIPER_SHA256"
@@ -123,7 +130,7 @@ fi
 # ---------------------------------------------------------------- unpack and mount
 log "Unpacking the image"
 rm -f "$TMP_IMG"
-xz -dc "$WORK/base.img.xz" > "$TMP_IMG"
+xz -dc "$BASE" > "$TMP_IMG"
 truncate -s +${EXTRA_MB}M "$TMP_IMG"
 echo ", +" | sfdisk -q -N 2 --no-reread "$TMP_IMG"
 part() {  # part N -> "start size" in sectors
@@ -162,8 +169,8 @@ mount --bind /dev "$ROOT/dev"
 mount --bind /dev/pts "$ROOT/dev/pts"
 mount -t tmpfs tmpfs "$ROOT/run"
 
-grep -q 'VERSION_CODENAME=trixie' "$ROOT/etc/os-release" || die "The base image isn't Debian 13 trixie; delete work/base.img.xz to fetch the current one."
-[ -f "$ROOT/boot/firmware/kernel_2712.img" ] || die "The base image has no Raspberry Pi 5 kernel; delete work/base.img.xz."
+grep -q 'VERSION_CODENAME=trixie' "$ROOT/etc/os-release" || die "The base image isn't Debian 13 trixie; delete $BASE to fetch the current one."
+[ -f "$ROOT/boot/firmware/kernel_2712.img" ] || die "The base image has no Raspberry Pi 5 kernel; delete $BASE."
 
 # Kept as they were, so the Pi still does its first-boot jobs (grow the file
 # system to fill the card, make unique SSH keys).
@@ -242,14 +249,17 @@ log "Checking the image"
 REPORT=$OUT_DIR/car-jarvis-build-report.txt
 {
     echo "Car Jarvis image, built $(date -u '+%Y-%m-%d %H:%M UTC')"
-    echo "Base: $(cat "$WORK/base.img.name" 2>/dev/null || echo cached image)"
+    echo "Base: $(cat "$BASE.name" 2>/dev/null || echo cached image)"
     echo "Hostname: $(cat "$ROOT/etc/hostname")   User: $PI_USER   Wi-Fi: $(cfg WIFI_SSID '(none)')   Country: $COUNTRY"
-    echo "Default target: $(in_pi systemctl get-default)"
+    echo "Default target: $(in_pi systemctl get-default)   Edition: $EDITION"
+    echo "Desktop login: $(grep -h '^autologin-user=' "$ROOT/etc/lightdm/lightdm.conf" 2>/dev/null || echo 'none (console)')"
+    echo "Desktop sound server (PipeWire): $([ "$(readlink "$ROOT/etc/systemd/user/pipewire.service" 2>/dev/null)" = /dev/null ] && echo 'off (voice services own the audio)' || echo on)"
+    echo "Wi-Fi radio: $(grep -h '^WirelessEnabled=' "$ROOT/var/lib/NetworkManager/NetworkManager.state" 2>/dev/null)"
     echo
     echo "Services enabled at boot:"
-    for s in ssh NetworkManager avahi-daemon bluetooth bluealsa jellyfin ollama jarvis-audio-setup jarvis-output \
-             jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network \
-             jarvis-bluetooth jarvis-jellyfin-setup jarvis-ready; do
+    for s in ssh NetworkManager avahi-daemon lightdm wayvnc bluetooth bluealsa jellyfin ollama jarvis-audio-setup \
+             jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network \
+             jarvis-bluetooth jarvis-jellyfin-setup jarvis-ready jarvis-bootdiag; do
         printf '  %-24s %s\n' "$s" "$(in_pi systemctl is-enabled "$s" 2>/dev/null || true)"
     done
     echo
