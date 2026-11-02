@@ -44,7 +44,18 @@ DEFAULTS = {
     "OBD_LOW_BATTERY_V": "11.8",
     "NTFY_TOPIC": "",                   # ntfy.sh topic for "car's running" phone notifications
     "NTFY_URL": "https://ntfy.sh",
+    "KUKSA": "auto",                    # publish car data to a KUKSA databroker (AGL's vehicle data hub): auto, on, off
+    "KUKSA_ADDRESS": "127.0.0.1:55555",
+    "KUKSA_TLS_CA": "",                 # CA certificate for a TLS databroker (AGL: /etc/kuksa-val/CA.pem)
+    "KUKSA_TLS_NAME": "localhost",
+    "KUKSA_TOKEN": "",                  # file with a JWT token that may "provide" signals (AGL needs one)
     "CAR_MIC": "no",                    # yes: after the wake word, listen through the car's mic (Bluetooth HFP)
+    "NAV_DATA": "/var/lib/car-jarvis/nav",  # offline map, roads and places (nav/build-nav-data.sh)
+    "NAV_ONLINE": "auto",               # auto (also use online search and routing with internet) or off
+    "NAV_PHOTON_URL": "https://photon.komoot.io/api/",
+    "NAV_OSRM_URL": "https://router.project-osrm.org",
+    "GPSD_ADDRESS": "127.0.0.1:2947",
+    "NAV_PORT": "8095",
     "OBD_PORT": "8094",
     "BRAIN_PORT": "8091",
     "TTS_PORT": "8092",
@@ -154,6 +165,7 @@ class Api:
 
     def __init__(self):
         self.routes = {}
+        self.prefixes = []
 
     def get(self, path):
         return self._add("GET", path)
@@ -164,6 +176,13 @@ class Api:
     def _add(self, method, path):
         def deco(fn):
             self.routes[(method, path)] = fn
+            return fn
+        return deco
+
+    def files(self, prefix):
+        """Handler for every GET under prefix, e.g. static files: fn(req, rest of the path)."""
+        def deco(fn):
+            self.prefixes.append((prefix, fn))
             return fn
         return deco
 
@@ -192,6 +211,10 @@ class Api:
                 if before and not before(self):
                     return
                 fn = api.routes.get((method, path))
+                if not fn and method == "GET":
+                    for prefix, handler in api.prefixes:
+                        if path.startswith(prefix):
+                            return handler(self, urllib.parse.unquote(path[len(prefix):]))
                 if not fn:
                     return self.send(404, {"error": "not found"})
                 self.body = {}

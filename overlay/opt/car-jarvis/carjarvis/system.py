@@ -9,13 +9,13 @@ from .common import online
 
 SERVICES = [
     "jarvis-listen", "jarvis-stt", "jarvis-brain", "jarvis-tts", "jarvis-output", "jarvis-player",
-    "jarvis-web", "jarvis-network", "jarvis-bluetooth", "jarvis-obd", "jarvis-power", "jellyfin", "ollama", "bluetooth",
+    "jarvis-web", "jarvis-network", "jarvis-bluetooth", "jarvis-obd", "jarvis-nav", "jarvis-power", "gpsd", "jellyfin", "ollama", "bluetooth",
     "bluealsa", "avahi-daemon", "ssh", "smbd", "NetworkManager",
 ]
 FRIENDLY = {
     "jarvis-listen": "wake word", "jarvis-stt": "speech recognition", "jarvis-brain": "assistant",
     "jarvis-tts": "speech", "jarvis-output": "audio output", "jarvis-player": "music player",
-    "jarvis-web": "status page", "jarvis-network": "Wi-Fi manager", "jarvis-bluetooth": "Bluetooth", "jarvis-obd": "car data",
+    "jarvis-web": "status page", "jarvis-network": "Wi-Fi manager", "jarvis-bluetooth": "Bluetooth", "jarvis-obd": "car data", "jarvis-nav": "navigation",
     "jellyfin": "Jellyfin", "ollama": "local AI model",
 }
 
@@ -72,6 +72,11 @@ def network():
         if c["type"] == "802-11-wireless":
             ssid = run("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", c["name"]).strip()
             c["label"] = ssid.replace("\\:", ":") or c["name"]
+    if not shutil.which("nmcli"):
+        # No NetworkManager (the AGL card uses connman): ask the Wi-Fi chip directly.
+        m = re.search(r"^\s*SSID: (.+)$", run("iw", "dev", "wlan0", "link"), re.M)
+        if m:
+            active.append({"name": m.group(1), "type": "802-11-wireless", "device": "wlan0", "label": m.group(1)})
     ips = re.findall(r"^\d+:\s+(\S+)\s+inet\s+([\d.]+)", run("ip", "-4", "-o", "addr"), re.M)
     hotspot = any(c["name"] == "jarvis-hotspot" for c in active)
     return {"connections": active, "ips": [{"dev": d, "ip": ip} for d, ip in ips if d != "lo"],

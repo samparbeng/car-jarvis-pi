@@ -8,6 +8,8 @@ such as the Vgate iCar Pro, and logs trips.
 - warns out loud about overheating and low voltage
 - logs trips (distance, fuel, MPG) to /var/lib/car-jarvis/trips.db
 - right after a remote start, sends "car's running" to your phone (ntfy)
+- publishes the data to KUKSA as standard VSS signals (see kuksa.py), so AGL's
+  home screen and dashboards show it
 
 API on 127.0.0.1:OBD_PORT:
 GET  /state          live data, connection status, current and last trip
@@ -24,7 +26,7 @@ import threading
 import time
 import urllib.request
 
-from . import elm327
+from . import elm327, kuksa
 from .common import STATE_DIR, Api, get_logger, online, setting, speak
 
 log = get_logger("obd")
@@ -185,7 +187,8 @@ class Car:
         with self.lock:
             return {"status": self.status, "adapter": self.adapter, "data": dict(self.data),
                     "age_s": round(time.time() - self.last_update, 1) if self.last_update else None,
-                    "trip": trip_summary(self.trip) if self.trip else None, "units": units()}
+                    "trip": trip_summary(self.trip) if self.trip else None, "units": units(),
+                    "kuksa": kuksa.PUBLISHER.status}
 
 
 CAR = Car()
@@ -370,6 +373,7 @@ async def poll(tr):
             CAR.status = "connected"
             snapshot = dict(CAR.data)
         update_trip(snapshot, dt)
+        kuksa.PUBLISHER.publish(kuksa.to_vss(snapshot, trip_summary(CAR.trip) if CAR.trip else None))
         check_warnings(snapshot)
         check_remote_start(snapshot)
         tick += 1
@@ -415,6 +419,7 @@ def dtc(req):
     if not TRANSPORT:
         return 503, {"error": "not connected to the car"}
     codes = elm327.parse_dtcs(call(TRANSPORT.command("03", timeout=10)), CAR.can)
+    kuksa.PUBLISHER.publish({kuksa.DTC_LIST: codes, kuksa.DTC_COUNT: len(codes)})
     return {"codes": [{"code": c, "meaning": elm327.describe(c)} for c in codes]}
 
 
@@ -425,7 +430,10 @@ def clear(req):
     if not TRANSPORT:
         return 503, {"error": "not connected to the car"}
     lines = call(TRANSPORT.command("04", timeout=10))
-    return {"cleared": any(ln.strip().startswith("44") for ln in lines)}
+    cleared = any(ln.strip().startswith("44") for ln in lines)
+    if cleared:
+        kuksa.PUBLISHER.publish({kuksa.DTC_LIST: [], kuksa.DTC_COUNT: 0})
+    return {"cleared": cleared}
 
 
 @api.get("/trips")
@@ -437,6 +445,7 @@ def main():
     global LOOP
     db().close()
     LOOP = asyncio.new_event_loop()
+    kuksa.PUBLISHER.start()
     threading.Thread(target=LOOP.run_forever, daemon=True).start()
     if setting("OBD").lower() == "off":
         log.info("OBD=off: not looking for an adapter")

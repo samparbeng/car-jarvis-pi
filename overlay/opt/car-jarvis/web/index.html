@@ -5,96 +5,145 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car Jarvis</title>
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --text:#1b1d21; --muted:#667085; --line:#e3e6ea;
-          --ok:#1a7f37; --bad:#c62828; --warn:#a15c00; --accent:#2457d6; }
+  :root { --bg:#f3f5f8; --card:#fff; --card2:#f7f9fb; --text:#141a21; --muted:#66727f; --line:#e2e7ec;
+          --ok:#1a8a45; --bad:#d0342c; --warn:#b26a00; --accent:#2b6fe0; --accent2:#6a5cff; --shadow:0 1px 2px #1018280d, 0 4px 14px #1018280a; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#111317; --card:#1b1e24; --text:#e8eaed; --muted:#9aa3ae; --line:#2b3038;
-            --ok:#3fb950; --bad:#f85149; --warn:#d29922; --accent:#6e9bff; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { padding:16px; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
-  h1 { margin:0; font-size:22px; } h2 { margin:0 0 10px; font-size:16px; }
-  main { display:grid; gap:12px; padding:0 16px 24px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
-  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
-  .muted { color:var(--muted); } .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
-  table { width:100%; border-collapse:collapse; } td { padding:4px 0; border-bottom:1px solid var(--line); vertical-align:top; }
-  td:last-child { text-align:right; white-space:nowrap; }
-  button { font:inherit; padding:7px 12px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--text); cursor:pointer; }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button.small { padding:2px 8px; font-size:13px; }
-  button:disabled { opacity:.5; cursor:wait; }
-  input[type=text] { font:inherit; padding:7px 9px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--text); width:100%; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
-  .meter { height:12px; background:var(--line); border-radius:6px; overflow:hidden; }
-  .meter div { height:100%; width:0; background:var(--ok); transition:width .2s; }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
-  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; max-height:300px; overflow:auto; background:var(--bg); padding:8px; border-radius:6px; }
-  .out { margin-top:8px; min-height:1.4em; }
+    :root { --bg:#080b10; --card:#10161d; --card2:#151d26; --text:#e9eef4; --muted:#8a97a5; --line:#1f2a35;
+            --ok:#3fd17a; --bad:#ff5a52; --warn:#f5b73b; --accent:#46b4ff; --accent2:#7b6bff; --shadow:none; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:1240px; margin:0 auto; padding:0 16px 32px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:18px 0 14px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .orb { width:34px; height:34px; border-radius:50%; flex:none;
+         background:radial-gradient(circle at 35% 35%, #d4efff, var(--accent) 45%, var(--accent2)); box-shadow:0 0 18px #46b4ff55; }
+  .orb.listening { animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform:scale(1.15); box-shadow:0 0 30px #46b4ffbb; } }
+  h1 { margin:0; font-size:21px; letter-spacing:-.01em; } h2 { margin:0; font-size:15px; }
+  #sub { color:var(--muted); font-size:13px; }
   a { color:var(--accent); }
+  .btn-link { display:inline-flex; align-items:center; gap:8px; padding:9px 14px; border-radius:10px; text-decoration:none; font-weight:600;
+              color:#fff; background:linear-gradient(135deg, var(--accent2), var(--accent)); }
+
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:12px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; box-shadow:var(--shadow); }
+  .stat .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.07em; font-weight:600; }
+  .stat .v { font-size:20px; font-weight:650; margin-top:2px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  main { display:grid; gap:12px; grid-template-columns:repeat(12, minmax(0, 1fr)); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; min-width:0; box-shadow:var(--shadow); }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+  .s8 { grid-column:span 8; } .s4 { grid-column:span 4; } .s6 { grid-column:span 6; }
+  @media (max-width: 960px) { .s8, .s4, .s6 { grid-column:span 12; } }
+  @media (min-width: 961px) and (max-width: 1100px) { .s4 { grid-column:span 6; } .s8 { grid-column:span 12; } }
+
+  .muted { color:var(--muted); } .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; } td { padding:7px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; } td:last-child { text-align:right; }
+  button { font:inherit; font-weight:550; padding:8px 13px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--text); cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.small { padding:3px 9px; font-size:13px; border-radius:8px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .chip { padding:5px 11px; border-radius:999px; font-size:13px; }
+  input[type=text] { font:inherit; padding:11px 13px; border-radius:12px; border:1px solid var(--line); background:var(--card2); color:var(--text); width:100%; outline:none; }
+  input[type=text]:focus { border-color:var(--accent); box-shadow:0 0 0 3px #46b4ff33; }
+  input[type=range] { accent-color:var(--accent); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .meter { height:10px; background:var(--card2); border:1px solid var(--line); border-radius:6px; overflow:hidden; margin-top:6px; }
+  .meter div { height:100%; width:0; background:var(--ok); transition:width .2s, background .2s; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:currentColor; margin-right:8px; vertical-align:1px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; max-height:320px; overflow:auto; background:var(--card2); border:1px solid var(--line); padding:10px; border-radius:10px; margin:12px 0 0; }
+  .out { margin-top:8px; min-height:1.4em; }
+
+  /* Conversation */
+  #hist { display:flex; flex-direction:column-reverse; gap:10px; max-height:300px; overflow:auto; padding:2px 2px 12px; }
+  .you, .jarvis { max-width:82%; padding:9px 13px; border-radius:16px; }
+  .you { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:5px; }
+  .jarvis { align-self:flex-start; background:var(--card2); border:1px solid var(--line); border-bottom-left-radius:5px; }
+  .meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .you .meta { color:#ffffffb0; text-align:right; }
+  .composer { display:flex; gap:8px; }
+  .composer input { flex:1; }
+
+  /* Now playing */
+  .np { display:flex; align-items:center; gap:12px; }
+  .art { width:52px; height:52px; border-radius:12px; flex:none; display:grid; place-items:center; color:#fff; font-size:22px;
+         background:linear-gradient(135deg, var(--accent2), var(--accent)); }
+  #music { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ctl button { width:42px; height:42px; padding:0; border-radius:50%; display:grid; place-items:center; }
+
+  /* Services */
+  #svc { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; }
+  .svc { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px; border:1px solid var(--line);
+         border-radius:10px; background:var(--card2); min-width:0; }
+  .svc span.n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; }
+  .svc .acts { display:flex; gap:4px; flex:none; }
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
-  <h1>Car Jarvis <a href="/dash" style="font-size:15px; font-weight:500; margin-left:10px">Open the car dashboard →</a></h1>
-  <span class="muted" id="sub">connecting…</span>
+  <div class="brand">
+    <a href="/dash" aria-label="Back to the dashboard" title="Back to the dashboard" style="width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:50%; background:var(--card); border:1px solid var(--line); color:var(--text); text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></a>
+    <div class="orb" id="orb"></div>
+    <div><h1>Car Jarvis</h1><div id="sub">connecting…</div></div>
+  </div>
+  <a class="btn-link" href="/dash">Open the car dashboard →</a>
 </header>
+
+<div class="stats">
+  <div class="stat"><div class="k">Services</div><div class="v" id="stSvc">–</div></div>
+  <div class="stat"><div class="k">Internet</div><div class="v" id="stNet">–</div></div>
+  <div class="stat"><div class="k">CPU</div><div class="v" id="stCpu">–</div></div>
+  <div class="stat"><div class="k">Power</div><div class="v" id="stPower">–</div></div>
+  <div class="stat"><div class="k">Output</div><div class="v" id="stOut">–</div></div>
+</div>
+
 <main>
-  <section>
-    <h2>Talk to Jarvis</h2>
-    <input type="text" id="cmd" placeholder="e.g. what time is it, play some music, system status">
-    <div class="row">
-      <button class="primary" onclick="sendCmd(true)">Send and speak</button>
-      <button onclick="sendCmd(false)">Send silently</button>
+  <section class="s8">
+    <div class="head"><h2>Talk to Jarvis</h2><span class="muted" id="heard"></span></div>
+    <div id="hist"></div>
+    <div class="composer">
+      <input type="text" id="cmd" placeholder="Ask anything: what time is it, play some music, system status">
+      <button class="primary" onclick="sendCmd(true)">Send</button>
+      <button onclick="sendCmd(false)" title="Send without speaking the answer">Silent</button>
     </div>
     <div class="out" id="cmdOut"></div>
-    <div class="row">
-      <button class="small" onclick="quick('pause')">Pause</button>
-      <button class="small" onclick="quick('resume')">Resume</button>
-      <button class="small" onclick="quick('next')">Next</button>
-      <button class="small" onclick="quick('play some music')">Shuffle music</button>
-    </div>
-    <p class="muted" id="music"></p>
   </section>
 
-  <section>
-    <h2>Microphone</h2>
-    <div class="muted">Live level <span id="lvl"></span></div>
-    <div class="meter"><div id="meter"></div></div>
-    <p id="heard" class="muted"></p>
-    <div class="row">
-      <button onclick="micTest()" id="micBtn">Record 4 s, play back and transcribe</button>
+  <section class="s4">
+    <div class="head"><h2>Now playing</h2><span class="muted" id="outMode"></span></div>
+    <div class="np">
+      <div class="art">♪</div>
+      <div style="flex:1; min-width:0"><div id="music">Nothing playing</div><div class="muted" style="font-size:13px">on <span id="outName">?</span></div></div>
     </div>
+    <div class="row ctl">
+      <button onclick="quick('pause')" title="Pause">❚❚</button>
+      <button onclick="quick('resume')" title="Resume">▶</button>
+      <button onclick="quick('next')" title="Next">⏭</button>
+      <button onclick="quick('play some music')" title="Shuffle music" style="width:auto; padding:0 14px; border-radius:21px">Shuffle</button>
+    </div>
+    <div class="row">
+      <span class="muted">Volume</span>
+      <input type="range" id="vol" min="0" max="100" style="flex:1" onchange="setVol(this.value)">
+      <span id="volVal" style="min-width:2.5em; text-align:right"></span>
+    </div>
+    <div class="row"><button onclick="speakerTest()" id="spkBtn">Play test sound</button><span class="out" id="spkOut" style="margin:0"></span></div>
+  </section>
+
+  <section class="s4">
+    <div class="head"><h2>Microphone</h2><span class="muted" id="lvl"></span></div>
+    <div class="meter"><div id="meter"></div></div>
+    <div class="row"><button onclick="micTest()" id="micBtn">Record 4 s, play back and transcribe</button></div>
     <div class="out" id="micOut"></div>
   </section>
 
-  <section>
-    <h2>Speaker</h2>
-    <p>Output: <b id="outName">?</b> <span class="muted" id="outMode"></span></p>
-    <div class="row">
-      <span>Volume</span>
-      <input type="range" id="vol" min="0" max="100" style="flex:1" onchange="setVol(this.value)">
-      <span id="volVal"></span>
-    </div>
-    <div class="row"><button onclick="speakerTest()" id="spkBtn">Play test sound</button></div>
-    <div class="out" id="spkOut"></div>
-  </section>
-
-  <section>
-    <h2>Services</h2>
-    <table id="svc"></table>
-    <pre id="log" hidden></pre>
-  </section>
-
-  <section>
-    <h2>Pi</h2>
-    <table id="sys"></table>
-    <p class="muted" id="links"></p>
-  </section>
-
-  <section>
-    <h2>Bluetooth (car stereo)</h2>
-    <p id="bt" class="muted"></p>
-    <p class="muted">Put the car stereo in pairing mode, then scan.</p>
+  <section class="s4">
+    <div class="head"><h2>Bluetooth</h2></div>
+    <p id="bt" style="margin:0"></p>
+    <p class="muted" style="margin:6px 0 0; font-size:13px">To pair a car stereo or headphones, put it in pairing mode, then scan.</p>
     <div class="row">
       <button onclick="btScan()" id="btBtn">Scan (12 s)</button>
       <button onclick="btForget()">Forget device</button>
@@ -103,11 +152,19 @@
     <div class="out" id="btOut"></div>
   </section>
 
-  <section>
-    <h2>Recent commands</h2>
-    <table id="hist"></table>
+  <section class="s4">
+    <div class="head"><h2>Pi</h2></div>
+    <table id="sys"></table>
+    <p class="muted" id="links" style="margin:10px 0 0"></p>
+  </section>
+
+  <section class="s8" style="grid-column:1 / -1">
+    <div class="head"><h2>Services</h2><span class="muted" style="font-size:13px">log shows the last lines; restart if one is stuck</span></div>
+    <div id="svc"></div>
+    <pre id="log" hidden></pre>
   </section>
 </main>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -122,28 +179,36 @@ async function busy(btn, fn) { btn.disabled = true; try { await fn(); } finally 
 const gb = b => (b / 2**30).toFixed(1) + " GB";
 const dur = s => { const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
   return (d ? d + "d " : "") + h + "h " + m + "m"; };
-let volDragging = false;
+let volDragging = false, histKey = "";
 
 async function refresh() {
   let s;
   try { s = await api("/api/status"); } catch (e) { $("sub").textContent = "can't reach the Pi: " + e.message; return; }
   const sys = s.system, net = s.network;
   $("sub").textContent = `${sys.hostname} · ${sys.time}`;
+
+  const up = s.services.filter(x => x.active === "active").length;
+  const broken = s.services.filter(x => x.active !== "active" && x.enabled === "enabled").length;
+  $("stSvc").innerHTML = `<span class="ok">${up} up</span>` + (broken ? ` <span class="bad" style="font-size:14px">· ${broken} down</span>` : "");
+  $("stNet").innerHTML = net.online ? '<span class="ok">Online</span>' : '<span class="warn">Offline</span>';
+  const t = sys.cpu_temp_c;
+  $("stCpu").innerHTML = t == null ? "?" : `<span class="${t >= 80 ? "bad" : t >= 70 ? "warn" : ""}">${t} °C</span>`;
+  const th = sys.throttled || {};
+  $("stPower").innerHTML = !th.raw ? "?" : th.undervoltage_now ? '<span class="bad">Under-voltage</span>' :
+    th.undervoltage_since_boot ? '<span class="warn">Dipped</span>' : '<span class="ok">Good</span>';
+
   $("svc").innerHTML = s.services.map(x => {
     const cls = x.active === "active" ? "ok" : (x.enabled === "enabled" ? "bad" : "muted");
-    return `<tr><td><span class="dot" style="background:currentColor" ></span><span class="${cls}">${esc(x.name)}</span></td>
-      <td><span class="muted">${esc(x.active)}</span>
-      <button class="small" onclick="logs('${x.name}')">log</button>
-      <button class="small" onclick="restart('${x.name}', this)">restart</button></td></tr>`;
+    return `<div class="svc" title="${esc(x.name)}: ${esc(x.active)}"><span class="n"><span class="dot ${cls}"></span>${esc(x.name)}</span>
+      <span class="acts"><button class="small" onclick="logs('${x.name}')">log</button>
+      <button class="small" onclick="restart('${x.name}', this)">restart</button></span></div>`;
   }).join("");
-  const th = sys.throttled || {};
+
   const power = th.undervoltage_now ? '<span class="bad">UNDER-VOLTAGE NOW</span>' :
     th.undervoltage_since_boot ? '<span class="warn">under-voltage seen since boot</span>' : '<span class="ok">ok</span>';
   const rows = [
-    ["Network", net.hotspot ? "own hotspot (192.168.4.1)" : (net.connections.map(c => c.label || c.name).join(", ") || "none")],
-    ["IP addresses", net.ips.map(i => `${i.ip} (${i.dev})`).join(", ") || "none"],
-    ["Internet", net.online ? '<span class="ok">online</span>' : '<span class="warn">offline</span>'],
-    ["CPU temperature", sys.cpu_temp_c == null ? "?" : sys.cpu_temp_c + " °C"],
+    ["Network", net.hotspot ? "own hotspot (192.168.4.1)" : esc(net.connections.map(c => c.label || c.name).join(", ") || "none")],
+    ["IP addresses", esc(net.ips.map(i => `${i.ip} (${i.dev})`).join(", ") || "none")],
     ["Memory", `${gb(sys.memory.used)} of ${gb(sys.memory.total)}`],
     ["Disk", `${gb(sys.disk.used)} of ${gb(sys.disk.total)}`],
     ["Power", th.raw ? power : "?"],
@@ -152,33 +217,43 @@ async function refresh() {
     ["Wake word", esc(s.settings.WAKE_WORD)],
     ["AI for questions", esc(s.settings.LLM) + (s.settings.LLM !== "off" ? " (" + esc(s.settings.LOCAL_LLM_MODEL) + ")" : "")],
   ];
-  $("sys").innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
-  $("links").innerHTML = `Jellyfin: <a href="${esc(s.jellyfin_url)}">${esc(s.jellyfin_url)}</a>`;
+  $("sys").innerHTML = rows.map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+  $("links").innerHTML = `Music library: <a href="${esc(s.jellyfin_url)}">Jellyfin</a>`;
 
   const L = s.listen || {};
   const level = Math.max(0, Math.min(100, ((L.peak_db ?? -90) + 60) / 60 * 100));
   $("meter").style.width = level + "%";
+  $("meter").style.background = level > 92 ? "var(--bad)" : "";
   $("lvl").textContent = L.mic === "ok" ? `${L.peak_db} dB peak` : `(${L.mic || "not running"})`;
+  $("orb").classList.toggle("listening", L.state === "listening");
   $("heard").innerHTML = L.state === "listening" ? `<b>Listening…</b> ${esc(L.partial)}` :
-    (L.last_text ? `Last heard: “${esc(L.last_text)}”` : "Say “Hey Jarvis” to test the wake word.");
+    (L.last_text ? `Last heard: “${esc(L.last_text)}”` : "Say “Hey Jarvis”");
 
   const o = s.output;
   $("outName").textContent = o ? o.output : "audio output service down";
-  $("outMode").textContent = o ? `(mode: ${o.mode})` : "";
+  $("outMode").textContent = o ? o.mode : "";
+  $("stOut").textContent = o ? o.output : "down";
   if (o && !volDragging) { $("vol").value = o.volume; $("volVal").textContent = o.volume + (o.muted ? " (muted)" : ""); }
 
   const b = s.brain;
-  $("music").textContent = b && b.music.title ? (b.music.playing ? "▶ " : "⏸ ") + b.music.title : "";
-  $("hist").innerHTML = b ? b.history.map(h => `<tr><td>“${esc(h.text)}”<br><span class="muted">${esc(h.reply)}</span></td>
-    <td class="muted">${esc(h.source)}<br>${new Date(h.time*1000).toLocaleTimeString()}</td></tr>`).join("") : "";
-  $("bt").innerHTML = s.bluetooth.device ? `Device ${esc(s.bluetooth.device)}: ` +
-    (s.bluetooth.connected ? '<span class="ok">connected</span>' : '<span class="warn">not connected</span>') : "No car stereo paired.";
+  $("music").textContent = b && b.music.title ? (b.music.playing ? "" : "Paused · ") + b.music.title : "Nothing playing";
+  // Newest first; the list is laid out bottom-up so the latest exchange sits by the input box.
+  const hist = b ? b.history : [];
+  const key = JSON.stringify(hist.map(h => h.time));
+  if (key !== histKey) {
+    histKey = key;
+    $("hist").innerHTML = hist.length ? hist.map(h => `<div class="jarvis">${esc(h.reply || "(done)")}</div>
+      <div class="you">${esc(h.text)}<div class="meta">${esc(h.source)} · ${new Date(h.time*1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}</div></div>`).join("")
+      : '<div class="muted" style="text-align:center; padding:24px 0">No conversation yet. Say “Hey Jarvis” or type below.</div>';
+  }
+  $("bt").innerHTML = s.bluetooth.device ? `<span class="dot ${s.bluetooth.connected ? "ok" : "warn"}"></span>${esc(s.bluetooth.device)} · ` +
+    (s.bluetooth.connected ? '<span class="ok">connected</span>' : '<span class="warn">not connected</span>') : '<span class="muted">Nothing paired.</span>';
 }
 
 async function sendCmd(speak) {
   const text = $("cmd").value.trim(); if (!text) return;
-  $("cmdOut").textContent = "…";
-  try { const r = await api("/api/command", {text, speak}); $("cmdOut").innerHTML = `<b>${esc(r.intent)}</b>: ${esc(r.reply || "(done)")}`; }
+  $("cmdOut").innerHTML = '<span class="muted">Thinking…</span>';
+  try { await api("/api/command", {text, speak}); $("cmd").value = ""; $("cmdOut").textContent = ""; }
   catch (e) { $("cmdOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
   refresh();
 }
@@ -197,7 +272,7 @@ function speakerTest() { busy($("spkBtn"), async () => {
 $("vol").addEventListener("input", e => { volDragging = true; $("volVal").textContent = e.target.value; });
 async function setVol(v) { volDragging = false; try { await api("/api/volume", {level: +v}); } catch (e) { alert(e.message); } }
 async function restart(name, btn) { await busy(btn, async () => { try { await api("/api/restart", {service: name}); } catch (e) { alert(e.message); } }); refresh(); }
-async function logs(name) { const l = $("log"); try { const r = await api("/api/logs?service=" + name); l.textContent = name + "\n\n" + r.log; } catch (e) { l.textContent = e.message; } l.hidden = false; }
+async function logs(name) { const l = $("log"); try { const r = await api("/api/logs?service=" + name); l.textContent = name + "\n\n" + r.log; } catch (e) { l.textContent = e.message; } l.hidden = false; l.scrollIntoView({block: "nearest"}); }
 function btScan() { busy($("btBtn"), async () => {
   $("btOut").textContent = "Scanning…";
   try { const r = await api("/api/bt/scan", {});
@@ -209,7 +284,7 @@ function btConnect(mac, btn) { busy(btn, async () => {
   $("btOut").textContent = "Pairing… accept on the car screen if it asks.";
   try { const r = await api("/api/bt/connect", {mac}); $("btOut").textContent = r.connected ? "Connected." : "Not connected yet: " + r.log.join(" | "); }
   catch (e) { $("btOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; } refresh(); }); }
-async function btForget() { if (confirm("Forget the paired car stereo?")) { await api("/api/bt/forget", {}); refresh(); } }
+async function btForget() { if (confirm("Forget the paired device?")) { await api("/api/bt/forget", {}); refresh(); } }
 
 refresh(); setInterval(refresh, 3000);
 </script>

@@ -11,14 +11,17 @@ POST /cancel   nothing was said after the wake word: resume music
 GET  /state
 """
 import datetime
+import json
 import re
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.parse
 from collections import deque
 
 from . import llm, player, system
-from .common import Api, get_logger, local_url, online, setting, speak, try_json
+from .common import Api, get_logger, http_json, local_url, online, setting, speak, try_json
 from .jellyfin import Jellyfin
 
 log = get_logger("brain")
@@ -359,6 +362,58 @@ def fuel(m, text):
     return car_value("fuel_pct", lambda p: f"The tank is {p} percent full." + (" You should fill up soon." if p < 15 else ""))
 
 
+def nav_call(path, data=None):
+    return try_json(local_url("NAV_PORT", path), data, timeout=30)
+
+
+def nav_start(place):
+    try:
+        return http_json(local_url("NAV_PORT", "/start"), {"lat": place["lat"], "lon": place["lon"], "name": place["name"]}, timeout=30)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read())
+        except ValueError:
+            return {"error": "I couldn't plan that route"}
+    except OSError:
+        return {"error": "navigation isn't running"}
+
+
+@intent(r"^(?:navigate|directions|drive|route me|take me|get me|bring me|go)(?: me)? to (.+)$", r"^navigate (.+)$", r"^how (?:do|can) i get to (.+)$")
+def navigate_to(m, text):
+    where = m.group(1).strip()
+    found = nav_call("/search?q=" + urllib.parse.quote(where))
+    if found is None:
+        return "Navigation isn't running."
+    if not found["results"]:
+        return f"I couldn't find {where}."
+    best = found["results"][0]
+    out = nav_start(best)
+    if "error" in out:
+        return out["error"][:1].upper() + out["error"][1:] + "."
+    note = "" if out["live"] else " I'll start guiding once the GPS has a fix."
+    return f"Heading to {best['name']}. {out['distance']}, about {out['duration']}.{note}"
+
+
+@intent(r"^(?:stop|cancel|end|quit)(?: the)? (?:navigation|navigating|route|directions)$", r"^(?:stop|cancel) guiding$")
+def navigate_stop(m, text):
+    nav_call("/stop", {})
+    return "Navigation stopped."
+
+
+@intent(r"^how (?:far|long)(?: is it| until| till| to go| left| are we| away)", r"^when (?:will|do|are) (?:we|i) (?:arrive|get there)", r"\beta\b",
+        r"^how much (?:further|farther)")
+def navigate_eta(m, text):
+    st = nav_call("/state")
+    trip = st and st.get("trip")
+    if not trip:
+        return "We're not navigating anywhere right now."
+    arrive = time.strftime("%I:%M %p", time.localtime(trip["eta"])).lstrip("0")
+    mi = trip["remaining_m"] / (1609.344 if st["imperial"] else 1000)
+    unit = "miles" if st["imperial"] else "kilometers"
+    left = f"{mi:.1f}" if mi < 10 else str(round(mi))
+    return f"{left} {unit} to go, arriving around {arrive}."
+
+
 @intent(r"(?:car|engine|vehicle) (?:status|report|health)", r"how(?:'s| is) the car\b", r"^car$")
 def car_status(m, text):
     st = car_state()
@@ -594,6 +649,31 @@ def resume_if_paused():
             player.set_("pause", False)
         except player.PlayerError:
             pass
+
+
+@api.get("/music/search")
+def music_search(req):
+    q = req.query.get("q", "").strip()
+    if not q or not jf.ready():
+        return {"results": []}
+    hits = jf.items(searchTerm=q, IncludeItemTypes="MusicArtist,MusicAlbum,Playlist,Audio", Limit=12)
+    return {"results": [{"id": h["Id"], "type": h["Type"], "name": h.get("Name", ""), "label": describe(h)} for h in hits]}
+
+
+@api.post("/music/play")
+def music_play(req):
+    item = {"Id": str(req.body.get("id", "")), "Type": str(req.body.get("type", ""))}
+    if not jf.ready() or not item["Id"]:
+        return 503, {"error": "the music library isn't ready"}
+    if item["Type"] == "Audio":
+        songs = [jf.get(f"/Items/{item['Id']}", userId=jf.user)]
+    else:
+        songs = jf.songs_for(item)
+    if not songs:
+        return 404, {"error": "no songs there"}
+    with lock:
+        queue_songs(songs)
+    return {"ok": True}
 
 
 @api.post("/wake")

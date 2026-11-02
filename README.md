@@ -20,6 +20,9 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [Adding music](#adding-music)
 - [Bluetooth to the car stereo](#bluetooth-to-the-car-stereo)
 - [In the car](#in-the-car): OBD car data, tablet dashboard, car audio, power, remote start
+- [Navigation and search](#navigation-and-search): offline maps, routes, USB GPS
+- [Dashboard themes and settings](#dashboard-themes-and-settings)
+- [Second SD card: Automotive Grade Linux](#second-sd-card-automotive-grade-linux)
 - [Changing settings later](#changing-settings-later)
 - [Headless checklist](#headless-checklist)
 - [Troubleshooting](#troubleshooting)
@@ -270,6 +273,7 @@ Vgate iCar Pro BLE --Bluetooth LE--> Raspberry Pi 5 --Wi-Fi--> Tablet (hotspot +
 - **Trips** are logged to `/var/lib/car-jarvis/trips.db` with distance, time, fuel used (worked out from airflow) and MPG.
 - Units follow `UNITS`: set `UNITS=imperial` for °F, mph and MPG.
 - Check it: `curl -s localhost:8094/state` on the Pi, or `journalctl -u jarvis-obd -f`.
+- **KUKSA / VSS:** `jarvis-obd` also publishes the data to a KUKSA databroker as standard [VSS](https://covesa.github.io/vehicle_signal_specification/) signals (`Vehicle.Speed`, `Vehicle.Powertrain.CombustionEngine.Speed`, `...EngineCoolant.Temperature`, `Vehicle.Powertrain.FuelSystem.RelativeLevel`, `Vehicle.LowVoltageBattery.CurrentVoltage`, trouble codes in `Vehicle.Diagnostics.DTCList`, and more). KUKSA is the vehicle data hub Automotive Grade Linux uses, so on the [AGL card](#second-sd-card-automotive-grade-linux) the AGL home screen shows the real car. On this card it's optional: `KUKSA=on` runs a local databroker.
 
 ### Tablet dashboard
 - Turn on the tablet's hotspot and add it to `car-jarvis.conf` as `WIFI3_SSID` / `WIFI3_PASSWORD`, with a fixed address in `WIFI3_STATIC_IP` (Android hotspots often don't resolve `car-jarvis.local`). Find the range by connecting your phone to the hotspot and looking at its IP (e.g. `192.168.43.23` → use `192.168.43.50`).
@@ -308,6 +312,55 @@ Tip from the plan: try the Vgate first with a free app (e.g. Car Scanner) on the
 
 ### Later ideas
 GPS tracking and anti-theft, Mazda-specific CAN data (TPMS, locks), a 3D printer dashboard (Moonraker API), a wall-mounted smart home panel.
+
+## Navigation and search
+
+The dashboard's Search and Navigate screens, and voice commands like "navigate to Independence Hall", "how far", and "stop navigation".
+
+- **Offline:** map, place search and routing run on the Pi from data built for your region (Pennsylvania and New Jersey by default, about 2.6 GB). Routes come from Valhalla, places and map data from OpenStreetMap.
+- **Online:** with internet, search also asks Photon, and a route outside the offline map goes to the public OSRM server. There's no live traffic. Turn this off with "Internet for maps" in Settings, or `NAV_ONLINE=off`.
+- **GPS:** plug in a USB receiver (u-blox based works well); gpsd finds it. Without one you can search, but routes need a starting point: a previous fix, or `WEATHER_LAT` and `WEATHER_LON` in the config.
+
+Build the data on the PC, then install it:
+
+```powershell
+docker run --rm -v "${PWD}/nav:/nav:ro" -v "${PWD}/work/nav-data:/out" debian:trixie bash /nav/build-nav-data.sh
+.\install-nav-data.ps1
+```
+
+Set `NAV_REGIONS` (Geofabrik paths) and `NAV_BBOX` on that `docker run` for other areas. `test/test_nav.py` drives the real service over the data with a simulated GPS.
+
+## Dashboard themes and settings
+
+The gear icon on `/dash` opens Settings: four themes (Graphite, Midnight, Canyon, Daylight), Home background (artwork or live map), 12- or 24-hour clock, Internet for maps, and volume. They're saved on the Pi, so every screen showing the dashboard matches.
+
+## Second SD card: Automotive Grade Linux
+
+The same Car Jarvis on [Automotive Grade Linux](https://www.automotivelinux.org/) (AGL), the Linux Foundation's open car head-unit platform, for a second SD card: swap cards to switch between them.
+
+**What you get:** AGL unagi 21.0.4 (the long-term release) with its Flutter car home screen, plus Car Jarvis: wake word, speech, assistant, music player, Jellyfin, local AI, web status page and tablet dashboard, and car data. The car data feeds AGL's own vehicle data hub (KUKSA), so the home screen's speed, RPM and fuel gauges show your car.
+
+**How it's built** (`build-agl.ps1`, two stages):
+1. **AGL base image (Yocto).** AGL is built from source with Yocto in Docker: AGL's Pi 5 demo image plus `agl/meta-car-jarvis`, a small layer adding what Car Jarvis needs (mpv, libatomic, raspi-utils, sudo, jq...). It uses the same settings as AGL's own release build, so most of it comes from AGL's public prebuilt cache. The Yocto workspace lives in the Docker volume `car-jarvis-agl` (~100 GB). First build: hours; later ones reuse it.
+2. **Car Jarvis.** Like `build.ps1`: unpacks the base image and runs `agl/setup-agl.sh` inside it: Python packages (`agl/requirements-agl.txt`, hash-pinned for AGL's Python 3.12), models, Jellyfin, Ollama, the services and your settings.
+
+```powershell
+.\build-agl.ps1                 # both stages; output\car-jarvis-agl.img
+.\build-agl.ps1 -Stage image    # only stage 2 (after changing code or settings)
+```
+Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspberry Pi OS image once first (or set `LLM=off`). Flash `output\car-jarvis-agl.img` like the other image (Imager → Use custom, no customisation).
+
+**On the AGL card:**
+| | |
+|---|---|
+| Address | `car-jarvis-agl.local` (or `AGL_HOSTNAME`): status page, `/dash`, Jellyfin on 8096 |
+| Login | SSH as `PI_USER` with `PI_PASSWORD` or your key; `sudo` works. AGL's passwordless root login is turned off. |
+| Screen | AGL's home screen on the Pi's HDMI or touchscreen (no desktop or VNC) |
+| Wi-Fi | connman joins `WIFI_SSID`, `WIFI2_SSID`, `WIFI3_SSID` (with `WIFI3_STATIC_IP`) |
+| Sound | through AGL's PipeWire to its default speaker (HDMI, USB) |
+| Car data | `jarvis-obd` → AGL's KUKSA databroker (TLS, AGL's demo provider token) |
+
+**Not on the AGL card yet:** the fallback hotspot (`jarvis-network` is NetworkManager-based), Bluetooth audio to the car (bluez-alsa; AGL's Bluetooth is set up as a head unit receiving a phone's audio), the car's hands-free mic, the desktop and VNC, and the Samba share. Everything else works the same, including `jarvis status`.
 
 ## Changing settings later
 

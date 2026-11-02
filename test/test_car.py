@@ -12,7 +12,7 @@ import urllib.request
 sys.path.insert(0, os.environ["APP"])
 os.environ["OBD_SIM"] = "1"
 
-from carjarvis import brain, common, elm327, obd, web  # noqa: E402
+from carjarvis import brain, common, elm327, kuksa, obd, web  # noqa: E402
 
 results = []
 
@@ -42,6 +42,10 @@ def main():
     m = obd.mpg(100 * 1.609344, 4 * 3.785411784)  # 100 miles on 4 gallons
     check("MPG maths", m == 25.0, m)
     check("fuel rate from MAF", round(obd.fuel_rate_lph(10), 2) == 3.29, round(obd.fuel_rate_lph(10), 2))
+    vss = kuksa.to_vss({"speed_kmh": 60, "rpm": 2200, "coolant_c": 90, "fuel_pct": 70.4, "maf_gs": 12.0})
+    check("VSS mapping", vss.get("Vehicle.Speed") == 60.0 and vss.get("Vehicle.Powertrain.FuelSystem.RelativeLevel") == 70
+          and vss.get("Vehicle.Powertrain.CombustionEngine.IsRunning") is True
+          and "Vehicle.Powertrain.FuelSystem.InstantConsumption" in vss, vss)
 
     # 2. the OBD service against the simulated car, plus the assistant and web page
     for target in (obd.main, brain.main, web.main):
@@ -59,6 +63,25 @@ def main():
     time.sleep(5)  # the simulated car starts "driving"
     st = common.try_json(common.local_url("OBD_PORT", "/state")) or {}
     check("trip is logged while driving", st.get("trip") and st["trip"]["distance_km"] > 0, st.get("trip"))
+
+    # the same data, read back from the KUKSA databroker the way AGL's home screen reads it
+    from kuksa_client.grpc import VSSClient
+    paths = ["Vehicle.Speed", "Vehicle.Powertrain.CombustionEngine.Speed",
+             "Vehicle.Powertrain.CombustionEngine.EngineCoolant.Temperature",
+             "Vehicle.Powertrain.FuelSystem.RelativeLevel", "Vehicle.LowVoltageBattery.CurrentVoltage"]
+    got = {}
+    with VSSClient("127.0.0.1", 55555) as client:
+        for _ in range(20):
+            got = {k: (v.value if v else None) for k, v in client.get_current_values(paths).items()}
+            if got.get("Vehicle.Speed") == 60.0:
+                break
+            time.sleep(0.5)
+    check("car data published to KUKSA (VSS)", got.get("Vehicle.Speed") == 60.0
+          and got.get("Vehicle.Powertrain.CombustionEngine.Speed") == 2200.0
+          and got.get("Vehicle.Powertrain.CombustionEngine.EngineCoolant.Temperature") == 90.0
+          and got.get("Vehicle.Powertrain.FuelSystem.RelativeLevel") == 70
+          and round(got.get("Vehicle.LowVoltageBattery.CurrentVoltage") or 0, 2) == 12.6, got)
+    check("KUKSA status in /state", st.get("kuksa") == "connected", st.get("kuksa"))
 
     cases = {
         "what's my coolant temperature": ("coolant", "90 degrees"),

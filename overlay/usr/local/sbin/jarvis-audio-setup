@@ -67,8 +67,11 @@ pcm.jarvis_out { type plug slave.pcm "jarvis_mix" }
 pcm.jarvis_bt { type plug slave.pcm "bluealsa:DEV=00:00:00:00:00:00,PROFILE=a2dp" }
 # The car's microphone while the Pi holds a Bluetooth "call" with it (CAR_MIC=yes).
 pcm.jarvis_carmic { type plug slave.pcm "bluealsa:DEV=00:00:00:00:00:00,PROFILE=sco" }
-pcm.!default { type plug slave.pcm "jarvis_mix" }
 """]
+    # Other programs' sound goes through the mixer too, except where a sound server
+    # (AGL's PipeWire) is the output: it keeps the default.
+    if not setting("AUDIO_OUTPUT", "auto").lower().startswith("alsa:pipewire"):
+        parts.append('pcm.!default { type plug slave.pcm "jarvis_mix" }\n')
     if mic:
         idx, cid, name = mic
         rate, ch = capture_format(idx)
@@ -93,7 +96,8 @@ pcm.jarvis_in {{ type plug slave.pcm "jarvis_snoop" }}
             f.write(new)
         print(f"wrote {OUT}")
         if "--no-restart" not in sys.argv:
-            subprocess.run(["systemctl", "try-restart", "jarvis-listen.service"])
+            # --no-block: jarvis-listen starts After this service, so waiting here would deadlock when run at a mic hotplug.
+            subprocess.run(["systemctl", "--no-block", "try-restart", "jarvis-listen.service"])
     # jarvis-output notices a new or removed speaker by itself within a few seconds.
 
 

@@ -5,15 +5,18 @@ tests the speaker and mic; sends test commands; pairs Bluetooth.
 Set WEB_PASSWORD in the config to require a login (user name: jarvis).
 """
 import base64
+import json
 import os
 import re
 import subprocess
+import urllib.error
+import urllib.parse
 
 import numpy as np
 
 from . import audio, stt, system
-from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, local_url, read_json, setting,
-                     speak, try_json)
+from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
+                     speak, try_json, write_json_atomic)
 
 log = get_logger("web")
 api = Api()
@@ -41,6 +44,145 @@ def page(name):
 
 api.get("/")(page("index.html"))
 api.get("/dash")(page("dash.html"))  # the tablet dashboard
+
+
+TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
+         ".png": "image/png", ".pmtiles": "application/octet-stream"}
+
+
+def send_file(req, root, rest):
+    """Serves a file, with Range requests: the map reads small pieces of one big file."""
+    root = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(root, rest))
+    if not path.startswith(root + os.sep) or not os.path.isfile(path):
+        return req.send(404, {"error": "not found"})
+    size = os.path.getsize(path)
+    start, end, code = 0, size - 1, 200
+    m = re.fullmatch(r"bytes=(\d+)-(\d*)", req.headers.get("Range") or "")
+    if m:
+        start, code = int(m.group(1)), 206
+        end = min(int(m.group(2)) if m.group(2) else size - 1, size - 1)
+        if start > end:
+            req.send_response(416)
+            req.send_header("Content-Range", f"bytes */{size}")
+            req.end_headers()
+            return None
+    req.send_response(code)
+    req.send_header("Content-Type", TYPES.get(os.path.splitext(path)[1], "application/octet-stream"))
+    req.send_header("Content-Length", str(end - start + 1))
+    req.send_header("Accept-Ranges", "bytes")
+    req.send_header("Cache-Control", "public, max-age=86400")
+    if code == 206:
+        req.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+    req.end_headers()
+    with open(path, "rb") as f:
+        f.seek(start)
+        left = end - start + 1
+        while left:
+            chunk = f.read(min(left, 262144))
+            if not chunk:
+                break
+            try:
+                req.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):  # the map cancels pieces it no longer needs
+                return None
+            left -= len(chunk)
+    return None
+
+
+@api.files("/vendor/")
+def vendor(req, rest):
+    return send_file(req, os.path.join(APP_DIR, "web", "vendor"), rest)
+
+
+@api.files("/nav-data/")
+def nav_data(req, rest):
+    # Only the map and its fonts and icons; the rest of the folder stays private.
+    if ".." in rest.split("/") or (rest != "map.pmtiles" and not rest.startswith("assets/")):
+        return req.send(404, {"error": "not found"})
+    return send_file(req, setting("NAV_DATA"), rest)
+
+
+def nav(path, data=None, timeout=20):
+    try:
+        return http_json(local_url("NAV_PORT", path), data, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        return e.code, try_loads(e.read())
+    except (OSError, ValueError):
+        return 503, {"error": "the navigation service isn't running"}
+
+
+def try_loads(raw):
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return {"error": "navigation failed"}
+
+
+@api.get("/api/nav/state")
+def nav_state(req):
+    return nav("/state", timeout=3)
+
+
+@api.get("/api/nav/route")
+def nav_route(req):
+    return nav("/route", timeout=5)
+
+
+@api.post("/api/nav/preview")
+def nav_preview(req):
+    return nav("/preview", req.body, timeout=30)
+
+
+@api.post("/api/nav/start")
+def nav_start(req):
+    out = nav("/start", req.body, timeout=30)
+    if isinstance(out, dict) and out.get("ok"):
+        speak(f"Heading to {req.body.get('name') or 'your destination'}. {out['distance']}, about {out['duration']}.")
+    return out
+
+
+@api.post("/api/nav/stop")
+def nav_stop(req):
+    return nav("/stop", {}, timeout=5)
+
+
+PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
+PREFS = {"theme": ("graphite", "midnight", "canyon", "daylight"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off")}
+
+
+@api.get("/api/prefs")
+def get_prefs(req):
+    saved = read_json(PREFS_FILE, {}) or {}
+    return {k: saved[k] if saved.get(k) in allowed else allowed[0] for k, allowed in PREFS.items()}
+
+
+@api.post("/api/prefs")
+def set_prefs(req):
+    saved = read_json(PREFS_FILE, {}) or {}
+    for k, v in req.body.items():
+        if v not in PREFS.get(k, ()):
+            return 400, {"error": f"bad setting {k}"}
+        saved[k] = v
+    write_json_atomic(PREFS_FILE, saved)
+    return saved
+
+
+@api.get("/api/search")
+def unified_search(req):
+    """Places and music together, for the Search screen."""
+    q = urllib.parse.quote(req.query.get("q", "").strip())
+    if not q:
+        return {"places": [], "music": []}
+    places = try_json(local_url("NAV_PORT", f"/search?q={q}"), timeout=6) or {}
+    music = try_json(local_url("BRAIN_PORT", f"/music/search?q={q}"), timeout=6) or {}
+    return {"places": places.get("results", []), "music": music.get("results", [])}
+
+
+@api.post("/api/music/play")
+def music_play(req):
+    out = try_json(local_url("BRAIN_PORT", "/music/play"), req.body, timeout=15)
+    return out if out is not None else (503, {"error": "the assistant service isn't running"})
 
 
 @api.get("/api/car")

@@ -1,0 +1,15 @@
+[Unit]
+Description=Car Jarvis: place search, routes and turn-by-turn navigation
+After=network.target jarvis-tts.service gpsd.socket
+Wants=gpsd.socket
+
+[Service]
+User=jarvis
+Group=jarvis
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.nav
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -34,13 +34,17 @@ VOSK_SHA256=30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
 PIPER_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alan/medium/en_GB-alan-medium
 PIPER_SHA256=0a309668932205e762801f1efc2736cd4b0120329622adf62be09e56339d3330
 PIPER_JSON_SHA256=c0f0d124e5895c00e7c03b35dcc8287f319a6998a365b182deb5c8e752ee8c1e
+KUKSA_VERSION=0.6.1  # the KUKSA databroker AGL unagi ships
+KUKSA_SHA256=5a54e021fbaed16a023b13305895158ccf261a31176860a2352bbe9146c13ab9
+VSS_JSON_URL=https://github.com/COVESA/vehicle_signal_specification/releases/download/v6.0/vss.json
+VSS_JSON_SHA256=b77785180dbe7fc674e4965ab9c1c58dcc97433867cf4abf4e3f78c013550e78
 OWW_URL=https://github.com/dscripka/openWakeWord/releases/download/v0.5.1
 OWW_FILES="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f
 embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f
 hey_jarvis_v0.1.onnx:94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb"
 
-STEPS="packages jellyfin users python models ollama app system network services llm-model jellyfin-setup selftest"  # app..services and selftest run every time
-JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jarvis-power"
+STEPS="packages jellyfin users python models ollama kuksa app system network services llm-model jellyfin-setup selftest"  # app..services and selftest run every time
+JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jarvis-nav jarvis-power"
 
 # ---------------------------------------------------------------- helpers
 c_step() { printf '\n\033[1;36m==> [%s] %s\033[0m\n' "$1" "$2"; }
@@ -181,7 +185,7 @@ if step packages "Installing system packages (2-5 min)"; then
         alsa-utils mpv bluez bluez-alsa-utils libasound2-plugin-bluez \
         python3 python3-venv libatomic1 jq curl ca-certificates zstd iw rfkill wireless-regdb \
         avahi-daemon avahi-utils network-manager dnsmasq-base samba sudo \
-        gnupg bsdextrautils
+        gnupg bsdextrautils gpsd
     finish packages
 fi
 
@@ -278,6 +282,23 @@ else
         /usr/local/bin/ollama --version || true
         finish ollama
     fi
+fi
+
+# ---------------------------------------------------------------- KUKSA databroker
+# AGL's vehicle data hub. jarvis-obd publishes the car data to it as standard VSS
+# signals; on this card it only runs with KUKSA=on (small: ~10 MB).
+if [ "$(cat /usr/local/lib/kuksa/.version 2>/dev/null)" != "$KUKSA_VERSION" ]; then rm -f "$DONE_DIR/kuksa"; fi
+if step kuksa "Installing the KUKSA databroker $KUKSA_VERSION (AGL's vehicle data hub)"; then
+    TAR=$CACHE/databroker-arm64-$KUKSA_VERSION.tar.gz
+    fetch "https://github.com/eclipse-kuksa/kuksa-databroker/releases/download/$KUKSA_VERSION/databroker-arm64-$KUKSA_VERSION.tar.gz" "$TAR" "$KUKSA_SHA256"
+    rm -rf /usr/local/lib/kuksa && mkdir -p /usr/local/lib/kuksa /usr/share/vss
+    tar -xzf "$TAR" -C /usr/local/lib/kuksa --no-same-owner
+    ln -sf /usr/local/lib/kuksa/databroker /usr/local/bin/databroker
+    fetch "$VSS_JSON_URL" /usr/share/vss/vss.json "$VSS_JSON_SHA256"
+    chmod a+r /usr/share/vss/vss.json
+    echo "$KUKSA_VERSION" > /usr/local/lib/kuksa/.version
+    rm -f "$TAR"
+    finish kuksa
 fi
 
 # ---------------------------------------------------------------- app
@@ -522,19 +543,36 @@ live nmcli connection reload || true
 # ---------------------------------------------------------------- services
 c_step services "Enabling and starting services"
 live systemctl daemon-reload
-ENABLE="$JARVIS_SERVICES jarvis-ready jarvis-bootdiag jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
+# Navigation: gpsd picks up the USB GPS when it's plugged in; the offline data goes here (install-nav-data.ps1).
+dpkg -s gpsd >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gpsd
+install -d -o jarvis -g jarvis /var/lib/car-jarvis/nav
+cat > /etc/default/gpsd <<'EOF'
+START_DAEMON="true"
+USBAUTO="true"
+DEVICES=""
+GPSD_OPTIONS="-n"
+EOF
+ENABLE="$JARVIS_SERVICES gpsd.socket jarvis-ready jarvis-bootdiag jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
 [ "$LLM_MODE" != off ] && ENABLE+=" ollama"
+if [ "$(cfg KUKSA auto | tr '[:upper:]' '[:lower:]')" = on ]; then
+    ENABLE+=" kuksa-databroker"
+else
+    systemctl disable kuksa-databroker >/dev/null 2>&1 || true
+    live systemctl stop kuksa-databroker >/dev/null 2>&1 || true
+fi
 if [ "$LLM_MODE" = off ]; then
     systemctl disable ollama >/dev/null 2>&1 || true
     live systemctl stop ollama >/dev/null 2>&1 || true
 fi
 # shellcheck disable=SC2086
 systemctl enable $ENABLE jarvis-jellyfin-setup >/dev/null 2>&1 || warn "couldn't enable all of: $ENABLE"
+live systemctl start gpsd.socket >/dev/null 2>&1 || true
 if [ "$IMAGE" != 1 ]; then
     systemctl restart avahi-daemon bluealsa 2>/dev/null || true
     # shellcheck disable=SC2086
     systemctl restart $JARVIS_SERVICES || warn "some Car Jarvis services didn't start (the self-test below shows which)"
     [ "$LLM_MODE" != off ] && systemctl restart ollama
+    [[ " $ENABLE " == *" kuksa-databroker "* ]] && systemctl restart kuksa-databroker
 fi
 info "enabled: $ENABLE"
 

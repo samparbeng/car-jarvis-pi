@@ -38,7 +38,7 @@ New-Item -ItemType Directory $stage | Out-Null
 foreach ($item in "overlay", "setup.sh", "requirements.txt", "car-jarvis.conf.example", "README.md") {
     Copy-Item -Recurse (Join-Path $here $item) $stage
 }
-ssh $target "mkdir -p ~/car-jarvis-pi"
+ssh -n $target "mkdir -p ~/car-jarvis-pi"
 scp -q -r "$stage\*" "${target}:car-jarvis-pi/"
 Write-Host "Running setup.sh on the Pi: installs new packages and services, keeps your settings there (asks for the Pi password for sudo)..."
 ssh -t $target "cd ~/car-jarvis-pi && sudo bash setup.sh --no-test && echo 'Car Jarvis updated.'"

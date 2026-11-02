@@ -106,6 +106,10 @@ WEATHER_LON=
 # metric or imperial
 UNITS=metric
 
+# ---- Navigation ----
+# auto: with internet, also search online and route outside the offline map. off: never go online for this.
+NAV_ONLINE=auto
+
 # ---- Status page ----
 # Empty = open to anyone on the same network. Set a password to require a login
 # (user name: jarvis).
@@ -150,6 +154,12 @@ OBD_LOW_BATTERY_V=11.8
 NTFY_TOPIC=
 NTFY_URL=https://ntfy.sh
 
+# KUKSA: the vehicle data hub Automotive Grade Linux uses. jarvis-obd publishes the
+# car data to it as standard VSS signals (Vehicle.Speed etc.). on: run a local one
+# on this Pi too; auto: publish only if one is running; off: never. The AGL card
+# sets this up by itself.
+KUKSA=auto
+
 # ---- Car audio (Bluetooth) ----
 # The Pi pairs with the car like a phone: music and replies go to the car speakers.
 # yes: after the wake word, listen through the CAR'S microphone (a short Bluetooth
@@ -162,3 +172,7 @@ CAR_MIC=no
 ACC_SENSE_GPIO=
 # Shut down after the car has been off this many seconds.
 ACC_OFF_DELAY=20
+
+# ---- AGL card (build-agl.ps1) ----
+# Hostname of the Automotive Grade Linux card; empty = PI_HOSTNAME + "-agl".
+AGL_HOSTNAME=

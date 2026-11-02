@@ -1,0 +1,13 @@
+[Unit]
+Description=KUKSA databroker: vehicle data as VSS signals (AGL's data hub), local only
+After=network.target
+
+[Service]
+# Only reachable from this Pi; no TLS or tokens needed (AGL's own is secured).
+ExecStart=/usr/local/bin/databroker --address 127.0.0.1 --port 55555 --vss /usr/share/vss/vss.json --insecure
+DynamicUser=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
