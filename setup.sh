@@ -236,6 +236,13 @@ if step python "Installing the Python voice libraries (1-3 min)"; then
     finish python
 fi
 
+# ---------------------------------------------------------------- YouTube
+# yt-dlp and Deno in their own venv, updated weekly by jarvis-ytdlp-update.timer.
+if step youtube "Installing yt-dlp for YouTube"; then
+    sh "$HERE/overlay/usr/local/sbin/jarvis-ytdlp-update"
+    finish youtube
+fi
+
 # ---------------------------------------------------------------- models
 if step models "Downloading voice models (~110 MB)"; then
     install -d "$MODELS/piper" "$MODELS/openwakeword"
@@ -552,7 +559,7 @@ USBAUTO="true"
 DEVICES=""
 GPSD_OPTIONS="-n"
 EOF
-ENABLE="$JARVIS_SERVICES gpsd.socket jarvis-ready jarvis-bootdiag jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
+ENABLE="$JARVIS_SERVICES gpsd.socket jarvis-ytdlp-update.timer jarvis-ready jarvis-bootdiag jellyfin avahi-daemon bluetooth bluealsa NetworkManager ssh"
 [ "$LLM_MODE" != off ] && ENABLE+=" ollama"
 if [ "$(cfg KUKSA auto | tr '[:upper:]' '[:lower:]')" = on ]; then
     ENABLE+=" kuksa-databroker"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Car Jarvis: update yt-dlp for YouTube every week
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=7d
+Persistent=true
+
+[Install]
+WantedBy=timers.target

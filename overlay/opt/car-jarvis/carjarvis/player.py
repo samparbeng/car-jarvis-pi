@@ -38,16 +38,26 @@ def set_(prop, value):
     return command("set_property", prop, value)
 
 
-def play(urls, headers=None):
+def play(urls, headers=None, start=0):
     """Replaces the queue with these URLs and starts playing.
-    headers: extra HTTP headers mpv sends when fetching them (e.g. Jellyfin's key)."""
-    if headers:
-        set_("http-header-fields", [f"{k}: {v}" for k, v in headers.items()])
-    path = os.path.join(RUN_DIR, "queue.m3u")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(urls) + "\n")
-    command("loadlist", path, "replace")
+    headers: extra HTTP headers mpv sends when fetching them (e.g. Jellyfin's key). Always set,
+    so Jellyfin's key never goes anywhere else. start: seconds into the first item."""
+    set_("http-header-fields", [f"{k}: {v}" for k, v in (headers or {}).items()])
+    if start:
+        # Only the first item starts part way in: load it with the option, then queue the rest.
+        command("loadfile", urls[0], "replace", -1, f"start={int(start)}")
+        for url in urls[1:]:
+            command("loadfile", url, "append")
+    else:
+        path = os.path.join(RUN_DIR, "queue.m3u")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(urls) + "\n")
+        command("loadlist", path, "replace")
     set_("pause", False)
+
+
+def seek(seconds):
+    command("seek", seconds, "absolute")
 
 
 def is_playing():

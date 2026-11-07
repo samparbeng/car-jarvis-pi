@@ -15,6 +15,7 @@ GET  /state
 import datetime
 import json
 import os
+import random
 import re
 import subprocess
 import threading
@@ -23,7 +24,7 @@ import urllib.error
 import urllib.parse
 from collections import deque
 
-from . import llm, memory, player, system
+from . import llm, memory, player, system, youtube
 from .common import RUN_DIR, Api, get_logger, http_json, local_url, online, setting, speak, try_json
 from .jellyfin import Jellyfin
 
@@ -44,6 +45,9 @@ class Ctx:
     clear_pending = 0         # when "clear the codes" was asked; needs a spoken confirmation
     forget_pending = 0        # when "forget everything" was asked; needs a spoken confirmation
     suggestion = None         # (time, place) offered in the greeting; "yes" goes there
+    do_speak = True           # the command being handled will be answered aloud
+    yt_items = {}             # watch URL -> YouTube entry, for what's queued
+    watching = False          # the video is showing on the dashboard; the player is paused
 
 
 def intent(*patterns):
@@ -166,6 +170,231 @@ def accept_suggestion(m, text):
     return f"Heading to {place['name']}. {out['distance']}, about {out['duration']}."
 
 
+# ---------------------------------------------------------------- YouTube
+# Before the music intents, so "play X on YouTube" isn't looked for in the music library.
+def queue_videos(videos, start=0):
+    urls = [youtube.stream_url(v["id"]) for v in videos]
+    Ctx.queue_titles = {u: v["title"] + (f" from {v['channel']}" if v.get("channel") else "") for u, v in zip(urls, videos)}
+    Ctx.yt_items = dict(zip(urls, videos))
+    player.play(urls, None, start)
+    Ctx.paused_for_wake = Ctx.watching = False
+
+
+def append_mix(video):
+    """Keeps a song going like a radio: YouTube's mix for it, added after it starts."""
+    def work():
+        try:
+            rest = youtube.mix(video)[1:]
+        except youtube.YouTubeError as e:
+            log.info("no mix for %s: %s", video["id"], e)
+            return
+        if player.current_path() != youtube.stream_url(video["id"]):
+            return     # something else is playing now
+        for v in rest:
+            url = youtube.stream_url(v["id"])
+            Ctx.queue_titles[url] = v["title"] + (f" from {v['channel']}" if v.get("channel") else "")
+            Ctx.yt_items[url] = v
+            player.command("loadfile", url, "append")
+    threading.Thread(target=work, daemon=True).start()
+
+
+def play_video(video, then_mix=True):
+    start = youtube.resume_position(video["id"])
+    queue_videos([video], start)
+    if then_mix and (video.get("duration") or 0) < youtube.LONG_S:
+        append_mix(video)
+    return start
+
+
+def one_moment():
+    if Ctx.do_speak:
+        speak("Looking on YouTube.")
+
+
+def yt_intent(fn):
+    """Turns YouTube errors into a spoken reason."""
+    def wrapped(m, text):
+        if not youtube.ready():
+            return "YouTube isn't installed yet. Run the setup again."
+        one_moment()
+        try:
+            return fn(m, text)
+        except youtube.YouTubeError as e:
+            return str(e)[:1].upper() + str(e)[1:] + "."
+    wrapped.__name__ = fn.__name__
+    return wrapped
+
+
+def said_from(start, video):
+    when = f", from {start // 60} minutes in" if start >= 60 else ""
+    return f"Playing {video['title']}" + (f" from {video['channel']}" if video.get("channel") else "") + when + "."
+
+
+@intent(r"^(?:play|put on) (?:my )?(?:youtube )?(subscriptions|watch later|liked(?: videos)?|recommended(?: videos)?)(?: on youtube| from youtube)?$")
+@yt_intent
+def yt_feed(m, text):
+    name = m.group(1).replace(" videos", "")
+    videos = youtube.feed(name)
+    if not videos:
+        return f"Your {name} list is empty."
+    queue_videos(videos)
+    label = {"liked": "liked videos", "watch later": "Watch later list", "recommended": "recommended videos"}.get(name, name)
+    return f"Playing your {label}, starting with {videos[0]['title']}."
+
+
+@intent(r"^(?:play|shuffle) (?:my )?youtube playlist (.+)$", r"^(?:play|shuffle) (?:my )?playlist (.+) (?:on|from) youtube$")
+@yt_intent
+def yt_playlist(m, text):
+    pl = youtube.find_playlist(m.group(1))
+    if not pl:
+        return f"I couldn't find a playlist called {m.group(1)} in your YouTube account."
+    videos = youtube.playlist(pl["url"])
+    if text.startswith("shuffle"):
+        random.shuffle(videos)
+    if not videos:
+        return f"{pl['title']} is empty."
+    queue_videos(videos)
+    return f"Playing your playlist {pl['title']}."
+
+
+@intent(r"^(?:resume|continue|finish) (?:my |the )?(?:podcast|video|episode|show)$", r"^continue where i left off$")
+@yt_intent
+def yt_resume(m, text):
+    v = youtube.last_unfinished()
+    if not v:
+        return "There's nothing to pick up. Long videos remember where they stopped."
+    start = play_video(v, then_mix=False)
+    return said_from(start, v)
+
+
+@intent(r"^(?:play|put on) (?:the )?(?:latest|newest|new|last) (?:video |episode )?(?:from|by|of) (.+?)(?: on youtube)?$")
+@yt_intent
+def yt_latest(m, text):
+    ch, videos = youtube.channel_videos(m.group(1), 10)
+    if not videos:
+        return f"I couldn't find a YouTube channel called {m.group(1)}."
+    queue_videos(videos)
+    return f"Playing the latest from {ch['title']}: {videos[0]['title']}."
+
+
+@intent(r"^(?:play|put on) (?:the )?(?:latest |newest )?(?:episode of )?(?:the )?(.+?) podcast(?: on youtube)?$")
+@yt_intent
+def yt_podcast(m, text):
+    found = youtube.podcast(m.group(1))
+    if not found:
+        return f"I couldn't find the {m.group(1)} podcast on YouTube."
+    start = play_video(found[0], then_mix=False)
+    return said_from(start, found[0])
+
+
+@intent(r"^(?:play|put on) (?:a )?(?:youtube )?(?:mix|radio) (?:of|for|based on|like) (.+?)(?: on youtube)?$",
+        r"^(?:play|put on) (.+?) (?:mix|radio) on youtube$")
+@yt_intent
+def yt_mix(m, text):
+    found = youtube.search(m.group(1), 1)
+    if not found:
+        return f"I couldn't find {m.group(1)} on YouTube."
+    videos = youtube.mix(found[0])
+    queue_videos(videos)
+    return f"Playing a mix based on {found[0]['title']}."
+
+
+@intent(r"^(?:play|put on|watch) (.+?) (?:on|from) youtube$", r"^(?:play )?youtube (.+)$", r"^search youtube for (.+)$")
+@yt_intent
+def yt_play(m, text):
+    found = youtube.search(m.group(1), 1)
+    if not found:
+        return f"I couldn't find {m.group(1)} on YouTube."
+    start = play_video(found[0])
+    return said_from(start, found[0])
+
+
+def current_video():
+    v = Ctx.yt_items.get(player.current_path() or "")
+    return v if v and youtube.video_id(v["url"]) else None
+
+
+def save_positions():
+    """Every few seconds: where the long YouTube video is, so it can resume later."""
+    while True:
+        time.sleep(10)
+        try:
+            v = current_video()
+            if v and not player.get("pause"):
+                pos, dur = player.get("time-pos"), player.get("duration")
+                if pos is not None:
+                    youtube.save_position(v["id"], pos, dur, v["title"])
+        except (player.PlayerError, OSError) as e:
+            log.debug("position: %s", e)
+
+
+@api.get("/youtube/search")
+def yt_search_api(req):
+    q = req.query.get("q", "").strip()
+    try:
+        return {"results": youtube.search(q, 8) if q else []}
+    except youtube.YouTubeError as e:
+        return {"results": [], "error": str(e)}
+
+
+@api.get("/youtube/list")
+def yt_list_api(req):
+    what = req.query.get("what", "")
+    try:
+        if what == "playlists":
+            return {"results": youtube.my_playlists(), "signed_in": youtube.has_cookies()}
+        if what in youtube.FEEDS:
+            return {"results": youtube.feed(what), "signed_in": True}
+        if what.startswith("https://www.youtube.com/playlist?list="):
+            return {"results": youtube.playlist(what)}
+        if what == "continue":
+            v = youtube.last_unfinished()
+            return {"results": [v] if v else []}
+    except youtube.YouTubeError as e:
+        return {"results": [], "error": str(e), "signed_in": youtube.has_cookies()}
+    return {"results": [], "error": "unknown list"}
+
+
+@api.post("/youtube/play")
+def yt_play_api(req):
+    """{"items": [entries], "index": n}: plays from item n, then the rest; one song continues as a mix."""
+    items = [i for i in req.body.get("items") or [] if isinstance(i, dict) and youtube.video_id(i.get("url"))]
+    n = int(req.body.get("index") or 0)
+    if not items or not 0 <= n < len(items):
+        return {"error": "nothing to play"}
+    with lock:
+        if len(items) == 1 or req.body.get("mix"):
+            play_video(items[n])
+        else:
+            queue_videos(items[n:], youtube.resume_position(items[n]["id"]))
+    return {"ok": True}
+
+
+@api.post("/youtube/watch")
+def yt_watch(req):
+    """The dashboard shows the video (parked): pause the sound here and say where it was."""
+    v = current_video()
+    if not v:
+        return {"error": "no YouTube video is playing"}
+    pos = player.get("time-pos") or 0
+    player.set_("pause", True)
+    Ctx.watching = True
+    return {"id": v["id"], "pos": pos, "title": v["title"]}
+
+
+@api.post("/youtube/unwatch")
+def yt_unwatch(req):
+    """The video closed (or the car moved): carry on with the sound from where the picture got to."""
+    if Ctx.watching:
+        Ctx.watching = False
+        try:
+            player.seek(float(req.body.get("pos") or 0))
+        except (player.PlayerError, ValueError):
+            pass
+        player.set_("pause", False)
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- numbers
 UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen " \
         "fifteen sixteen seventeen eighteen nineteen".split()
@@ -202,7 +431,7 @@ def say_number(n):
 # ---------------------------------------------------------------- music
 def queue_songs(songs):
     urls = []
-    Ctx.queue_titles = {}
+    Ctx.queue_titles, Ctx.yt_items = {}, {}
     for s in songs:
         url = jf.stream_url(s["Id"])
         artist = s.get("AlbumArtist") or ", ".join(s.get("Artists") or [])
@@ -740,6 +969,7 @@ def normalize(text):
 
 
 def handle(text, do_speak=True):
+    Ctx.do_speak = do_speak
     t = normalize(text)
     if not t:
         return {"intent": "empty", "reply": ""}
@@ -839,6 +1069,10 @@ def on_command(req):
 def state(req):
     try:
         playing = {"playing": player.is_playing(), "title": Ctx.queue_titles.get(player.current_path() or "")}
+        v = current_video()
+        if v:
+            playing["youtube"] = {"id": v["id"], "thumb": v["thumb"], "pos": player.get("time-pos"),
+                                  "duration": player.get("duration"), "watching": Ctx.watching}
     except player.PlayerError:
         playing = {"playing": False, "title": None}
     return {"history": list(history), "music": playing, "jellyfin_ready": jf.ready(),
@@ -905,6 +1139,8 @@ def greet():
 
 def main():
     threading.Thread(target=greet, daemon=True).start()
+    threading.Thread(target=save_positions, daemon=True).start()
+    youtube.serve_relay()
     log.info("ready")
     api.serve(setting("BRAIN_PORT"))
 

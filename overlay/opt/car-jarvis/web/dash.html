@@ -194,6 +194,28 @@
   #music .art { width:100%; height:100%; border-radius:28px; }
   #music .panel { display:flex; flex-direction:column; justify-content:center; gap:20px; }
   #music .title { font-size:clamp(24px, 3.4vw, 42px); line-height:1.15; }
+  #youtube { grid-template-columns:minmax(0, 1.3fr) minmax(0, 1fr); }
+  #youtube .panel { display:flex; flex-direction:column; justify-content:center; gap:14px; overflow:auto; }
+  #youtube .title { font-size:clamp(20px, 2.4vw, 30px); line-height:1.2; }
+  #youtube .panel > * { flex:none; }
+  #youtube .nowYt { flex-direction:column; align-items:stretch; gap:12px; }
+  #youtube .nowYt img { width:100%; max-height:26vh; }
+  #youtube .nowYt > div { display:flex; align-items:center; gap:14px; } #youtube .nowYt .help { margin:0; }
+  #ytQ { width:100%; font:inherit; font-size:17px; color:var(--text); background:rgb(var(--ink) / .05); border:1px solid var(--line); border-radius:14px; padding:0 16px; min-height:52px; outline:none; }
+  #youtube .ytCard { display:flex; flex-direction:column; min-height:0; }
+  #ytList { flex:1; min-height:0; overflow:auto; }
+  .vthumb { width:96px; aspect-ratio:16 / 9; border-radius:10px; object-fit:cover; flex:none; background:rgb(var(--ink) / .1); }
+  .nowYt { display:flex; align-items:center; gap:16px; }
+  .nowYt img { width:min(240px, 40%); aspect-ratio:16 / 9; border-radius:16px; object-fit:cover; background:rgb(var(--ink) / .1); }
+  .nowYt .help { color:var(--muted); font-size:13px; margin-top:6px; }
+  .colStack { display:flex; flex-direction:column; gap:inherit; min-height:0; }
+  .colStack .results { flex:1; min-height:0; } .colStack .results:last-child { flex:1.6; }
+  #watch { position:fixed; inset:0; z-index:50; background:#000; display:none; flex-direction:column; }
+  #watch.on { display:flex; }
+  #watch .bar { display:flex; align-items:center; gap:12px; padding:10px 14px; color:#fff; }
+  #watch .bar .grow { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+  #watch .bar button { min-height:48px; padding:0 18px; border-radius:14px; background:rgb(255 255 255 / .12); color:#fff; border:0; }
+  #ytFrame { flex:1; min-height:0; } #ytFrame iframe { width:100%; height:100%; border:0; }
   .vol { display:flex; align-items:center; gap:14px; }
   input[type=range] { flex:1; accent-color:var(--accent); height:28px; min-width:0; }
 
@@ -289,7 +311,7 @@
     .tripBar { flex-wrap:wrap; gap:12px 20px; }
     body[data-screen="home"] #map { display:none; }
     #search.on { display:flex !important; } .results { max-height:none; overflow:visible; }
-    #music .art { height:200px; }
+    #youtube .ytCard { order:2; } #ytList { max-height:none; overflow:visible; }
     #jarvis { height:100%; } #chat { flex:1 1 0; }
     #system .wide { overflow:visible; }
     #heard { left:50%; bottom:84px; }
@@ -312,6 +334,7 @@
   <symbol id="i-me" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 20 21l-8-4-8 4z"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18a9.5 9.5 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.4" fill="currentColor"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></symbol>
   <symbol id="i-temp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></symbol>
@@ -335,6 +358,7 @@
     <a href="#nav" data-s="nav"><svg><use href="#i-nav"/></svg>Navigate</a>
     <a href="#drive" data-s="drive"><svg><use href="#i-gauge"/></svg>Drive</a>
     <a href="#music" data-s="music"><svg><use href="#i-note"/></svg>Music</a>
+    <a href="#youtube" data-s="youtube"><svg><use href="#i-video"/></svg>YouTube</a>
     <a href="#jarvis" data-s="jarvis"><svg><use href="#i-chat"/></svg>Jarvis</a>
     <a href="#system" data-s="system"><svg><use href="#i-gear"/></svg>Settings</a>
     <span class="spacer"></span>
@@ -394,9 +418,12 @@
       </section>
 
       <section class="screen" id="search">
-        <div class="box"><input id="q" placeholder="Search places, addresses and music" autocomplete="off" enterkeyhint="search"></div>
+        <div class="box"><input id="q" placeholder="Search places, addresses, music and YouTube" autocomplete="off" enterkeyhint="search"></div>
         <div class="card results"><div class="label"><svg><use href="#i-nav"/></svg>Places</div><div id="placeHits"><div class="none">Type a place or address.</div></div></div>
-        <div class="card results"><div class="label"><svg><use href="#i-note"/></svg>Music</div><div id="musicHits"><div class="none">Type a song, artist or album.</div></div></div>
+        <div class="colStack">
+          <div class="card results"><div class="label"><svg><use href="#i-note"/></svg>Music</div><div id="musicHits"><div class="none">Type a song, artist or album.</div></div></div>
+          <div class="card results"><div class="label"><svg><use href="#i-note"/></svg>YouTube</div><div id="ytHits"><div class="none">Videos, songs, podcasts.</div></div></div>
+        </div>
       </section>
 
       <section class="screen" id="nav">
@@ -477,6 +504,32 @@
         </div>
       </section>
 
+      <section class="screen" id="youtube">
+        <div class="card ytCard">
+          <div class="box" style="margin:0 0 10px"><input id="ytQ" placeholder="Search YouTube" autocomplete="off" enterkeyhint="search"></div>
+          <div class="chips">
+            <button onclick="ytList('subscriptions')">Subscriptions</button>
+            <button onclick="ytList('watch later')">Watch later</button>
+            <button onclick="ytList('liked')">Liked</button>
+            <button onclick="ytList('playlists')">Playlists</button>
+            <button onclick="ytList('continue')">Continue</button>
+          </div>
+          <div id="ytList"><div class="none">Search, or pick one of your lists.</div></div>
+        </div>
+        <div class="card panel">
+          <div class="label">Now playing</div>
+          <div class="nowYt" id="nowYt" style="display:none"><img id="ytThumb" alt=""><div><button class="linkBtn" id="watchBtn" onclick="watchVideo()">Watch</button><div class="help" id="watchHelp"></div></div></div>
+          <div class="title" data-v="title">Nothing playing</div>
+          <div class="muted" id="ytNone">Say “play … on YouTube”, or search here.</div>
+          <div class="ctl">
+            <button class="round" onclick="send('previous')" aria-label="Previous song"><svg><use href="#i-prev"/></svg></button>
+            <button class="round main" onclick="playPause()" aria-label="Play or pause"><svg><use class="playIcon" href="#i-play"/></svg></button>
+            <button class="round" onclick="send('next')" aria-label="Next song"><svg><use href="#i-next"/></svg></button>
+          </div>
+          <div class="knobWrap" style="--size:clamp(110px, 18vh, 150px)"><button class="knobStep" onclick="stepVol(-5)" aria-label="Volume down">−</button><div class="knob" data-knob></div><button class="knobStep" onclick="stepVol(5)" aria-label="Volume up">+</button></div>
+        </div>
+      </section>
+
       <section class="screen" id="jarvis">
         <div class="card" style="display:flex; flex-direction:column"><div id="chat" style="flex:1; min-height:0"></div></div>
         <div>
@@ -528,6 +581,8 @@
     </main>
   </div>
 </div>
+
+<div id="watch"><div class="bar"><span class="grow" id="watchTitle"></span><button onclick="closeWatch()">Close video</button></div><div id="ytFrame"><div id="ytPlayer"></div></div></div>
 
 <div id="heard"><span class="orb"></span><span id="heardText">Listening…</span></div>
 
@@ -671,6 +726,10 @@ async function tick() {
 
   playing = !!(s.music && s.music.playing);
   put("title", s.music && s.music.title ? esc(s.music.title) : "Nothing playing");
+  ytNow = s.music && s.music.youtube || null;
+  $("ytNone").style.display = ytNow ? "none" : "";
+  moving = (kmh != null && kmh > 3) || ((nav.gps && nav.gps.fix && nav.gps.fix.speed) || 0) > 1.5;
+  renderYtNow();
   document.querySelectorAll(".playIcon").forEach(u => u.setAttribute("href", playing ? "#i-pause" : "#i-play"));
 
   document.body.classList.toggle("listening", !!s.listening);
@@ -1019,6 +1078,87 @@ async function runSearch() {
   placeResults = r.places || []; musicResults = r.music || [];
   $("placeHits").innerHTML = placeResults.length ? placeResults.map((p, i) => `<button class="hit" onclick="previewPlace(${i})"><span class="grow"><div class="t">${esc(p.name)}</div><div class="d">${esc([p.kind, p.area].filter(Boolean).join(" · "))}</div></span><span class="m">${p.distance_m != null ? fmtDist(p.distance_m) : ""}</span></button>`).join("") : '<div class="none">No places found.</div>';
   $("musicHits").innerHTML = musicResults.length ? musicResults.map((m, i) => `<button class="hit" onclick="playHit(${i})"><span class="grow"><div class="t">${esc(m.name)}</div><div class="d">${esc(m.label)}</div></span></button>`).join("") : '<div class="none">No music found.</div>';
+  $("ytHits").innerHTML = '<div class="none">Searching YouTube…</div>';
+  let y = {results: []};
+  try { y = await (await fetch("/api/youtube/search?q=" + encodeURIComponent(q), {cache: "no-store"})).json(); } catch (e) {}
+  if (seq !== searchSeq) return;
+  ytHitsList = y.results || [];
+  $("ytHits").innerHTML = ytHitsList.length ? ytHitsList.map((v, i) => videoRow(v, `playYt(ytHitsList, ${i}, true)`)).join("") : `<div class="none">${esc(y.error ? cap(y.error) + "." : "Nothing found on YouTube.")}</div>`;
+}
+
+// YouTube: lists, playing, and watching when parked.
+let ytHitsList = [], ytItems = [], ytNow = null, moving = false, ytPlayer = null, watchingId = null, noEmbedPos = 0;
+const cap = t => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
+const dur = s => s == null ? "" : s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0") : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+function videoRow(v, onclick) {
+  const sub = v.kind === "playlist" ? "Playlist" + (v.count ? " · " + v.count + " videos" : "") : [v.channel, v.pos ? "from " + dur(v.pos) : dur(v.duration)].filter(Boolean).join(" · ");
+  return `<button class="hit" onclick="${onclick}">${v.thumb ? `<img class="vthumb" src="${esc(v.thumb)}" alt="" loading="lazy">` : ""}<span class="grow"><div class="t">${esc(v.title)}</div><div class="d">${esc(sub)}</div></span></button>`;
+}
+async function ytList(what) {
+  document.querySelectorAll("#youtube .chips button").forEach(b => b.classList.toggle("on", b.textContent.toLowerCase() === what || (what.startsWith("https") && b.textContent === "Playlists")));
+  $("ytList").innerHTML = '<div class="none">Loading…</div>';
+  let r = {results: []};
+  try { r = await (await fetch("/api/youtube/list?what=" + encodeURIComponent(what), {cache: "no-store"})).json(); } catch (e) {}
+  ytItems = r.results || [];
+  const empty = r.error ? (/cookies|account/.test(r.error) ? "Sign the Pi in to YouTube to see this: run install-youtube-cookies.ps1 on your PC." : cap(r.error) + ".")
+    : what === "continue" ? "Nothing to pick up. Long videos remember where they stopped." : "Nothing here.";
+  $("ytList").innerHTML = ytItems.length ? ytItems.map((v, i) => videoRow(v, v.kind === "playlist" ? `ytList(${esc(JSON.stringify(v.url))})` : `playYt(ytItems, ${i}, false)`)).join("") : `<div class="none">${esc(empty)}</div>`;
+}
+async function playYt(list, i, mix) {
+  const items = list.filter(v => v.kind === "video"), n = items.indexOf(list[i]);
+  try { await post("/api/youtube/play", {items: mix ? [items[n]] : items, index: mix ? 0 : n, mix}); } catch (e) {}
+  location.hash = "youtube"; tick();
+}
+// The YouTube screen's own search: results replace the list.
+$("ytQ").addEventListener("keydown", e => { if (e.key === "Enter") { ytSearch(e.target.value); e.target.blur(); } });
+async function ytSearch(q) {
+  q = q.trim(); if (!q) return;
+  document.querySelectorAll("#youtube .chips button").forEach(b => b.classList.remove("on"));
+  $("ytList").innerHTML = '<div class="none">Searching YouTube…</div>';
+  let r = {results: []};
+  try { r = await (await fetch("/api/youtube/search?q=" + encodeURIComponent(q), {cache: "no-store"})).json(); } catch (e) {}
+  ytItems = r.results || [];
+  $("ytList").innerHTML = ytItems.length ? ytItems.map((v, i) => videoRow(v, `playYt(ytItems, ${i}, true)`)).join("") : `<div class="none">${esc(r.error ? cap(r.error) + "." : "Nothing found on YouTube.")}</div>`;
+}
+function renderYtNow() {
+  $("nowYt").style.display = ytNow ? "flex" : "none";
+  if (!ytNow) return;
+  if ($("ytThumb").getAttribute("src") !== ytNow.thumb) $("ytThumb").src = ytNow.thumb;
+  $("watchBtn").disabled = moving;
+  if (moving || !$("watchHelp").textContent.startsWith("This one")) $("watchHelp").textContent = moving ? "Video shows when the car is parked." : "";
+  if (moving && watchingId) closeWatch();
+}
+function loadYtApi() {
+  return new Promise(ok => {
+    if (window.YT && YT.Player) return ok();
+    window.onYouTubeIframeAPIReady = ok;
+    const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc);
+  });
+}
+async function watchVideo() {
+  if (moving || !ytNow) return;
+  let w;
+  try { w = await (await post("/api/youtube/watch", {})).json(); } catch (e) { return; }
+  if (!w || w.error) return;
+  watchingId = w.id; noEmbedPos = w.pos; $("watchTitle").textContent = w.title; $("watch").classList.add("on");
+  await loadYtApi();
+  if (ytPlayer) { ytPlayer.loadVideoById({videoId: w.id, startSeconds: Math.floor(w.pos)}); return; }
+  ytPlayer = new YT.Player("ytPlayer", {videoId: w.id, host: "https://www.youtube-nocookie.com",
+    playerVars: {autoplay: 1, start: Math.floor(w.pos), playsinline: 1, rel: 0}, events: {onReady: e => e.target.playVideo(), onError: noEmbed}});
+}
+// 101 and 150: the owner doesn't allow it outside YouTube (common for official music). Back to the sound.
+function noEmbed(e) {
+  if (![100, 101, 150].includes(e.data)) return;
+  watchingId = null; $("watch").classList.remove("on");
+  $("watchHelp").textContent = "This one can't be shown outside YouTube. It keeps playing as sound.";
+  post("/api/youtube/unwatch", {pos: noEmbedPos}).catch(() => {});
+}
+async function closeWatch() {
+  if (!watchingId) return;
+  let pos = 0;
+  try { pos = ytPlayer.getCurrentTime(); ytPlayer.pauseVideo(); } catch (e) {}
+  watchingId = null; $("watch").classList.remove("on");
+  try { await post("/api/youtube/unwatch", {pos}); } catch (e) {}
 }
 async function playHit(i) { await post("/api/music/play", {id: musicResults[i].id, type: musicResults[i].type}).catch(() => {}); location.hash = "music"; tick(); }
 

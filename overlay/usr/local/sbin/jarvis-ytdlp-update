@@ -1,0 +1,10 @@
+#!/bin/sh
+# Installs or updates yt-dlp (with Deno, which it needs for YouTube) in its own venv.
+# YouTube changes often and an old yt-dlp stops working, so these aren't pinned like
+# requirements.txt: jarvis-ytdlp-update.timer runs this weekly, and it does nothing offline.
+set -e
+DIR=/opt/car-jarvis/ytdlp
+[ -x "$DIR/bin/python" ] || python3 -m venv "$DIR"
+"$DIR/bin/pip" install --disable-pip-version-check -q --upgrade pip
+"$DIR/bin/pip" install --disable-pip-version-check -q --upgrade "yt-dlp[default]" deno
+echo "yt-dlp $("$DIR/bin/yt-dlp" --version), deno $("$DIR/bin/deno" --version | head -1 | cut -d' ' -f2)"

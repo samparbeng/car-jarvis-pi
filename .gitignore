@@ -6,3 +6,5 @@
 /output/
 __pycache__/
 esp32-remote-start/secrets.h
+# Browser cookies sign in as you (install-youtube-cookies.ps1).
+*cookies*.txt

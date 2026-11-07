@@ -197,6 +197,33 @@ def unified_search(req):
     return {"places": places.get("results", []), "music": music.get("results", [])}
 
 
+@api.get("/api/youtube/search")
+def youtube_search(req):
+    q = urllib.parse.quote(req.query.get("q", "").strip())
+    return try_json(local_url("BRAIN_PORT", f"/youtube/search?q={q}"), timeout=60) or {"results": [], "error": "the assistant service isn't running"}
+
+
+@api.get("/api/youtube/list")
+def youtube_list(req):
+    what = urllib.parse.quote(req.query.get("what", ""), safe="")
+    return try_json(local_url("BRAIN_PORT", f"/youtube/list?what={what}"), timeout=60) or {"results": [], "error": "the assistant service isn't running"}
+
+
+@api.post("/api/youtube/play")
+def youtube_play(req):
+    return try_json(local_url("BRAIN_PORT", "/youtube/play"), req.body, timeout=30) or {"error": "the assistant service isn't running"}
+
+
+@api.post("/api/youtube/watch")
+def youtube_watch(req):
+    return try_json(local_url("BRAIN_PORT", "/youtube/watch"), {}, timeout=10) or {"error": "the assistant service isn't running"}
+
+
+@api.post("/api/youtube/unwatch")
+def youtube_unwatch(req):
+    return try_json(local_url("BRAIN_PORT", "/youtube/unwatch"), req.body, timeout=10) or {"error": "the assistant service isn't running"}
+
+
 @api.post("/api/music/play")
 def music_play(req):
     out = try_json(local_url("BRAIN_PORT", "/music/play"), req.body, timeout=15)

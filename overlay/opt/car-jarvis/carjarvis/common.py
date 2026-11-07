@@ -55,6 +55,8 @@ DEFAULTS = {
     "NAV_PHOTON_URL": "https://photon.komoot.io/api/",
     "NAV_OSRM_URL": "https://router.project-osrm.org",
     "GPSD_ADDRESS": "127.0.0.1:2947",
+    "YTDLP_DIR": "/opt/car-jarvis/ytdlp",  # yt-dlp and Deno for YouTube, in their own venv (updated weekly)
+    "YT_RELAY_PORT": "8097",           # local relay the player streams YouTube audio from
     "NAV_PORT": "8095",
     "OBD_PORT": "8094",
     "BRAIN_PORT": "8091",

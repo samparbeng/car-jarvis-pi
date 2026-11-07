@@ -22,6 +22,7 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [In the car](#in-the-car): OBD car data, tablet dashboard, car audio, power, remote start
 - [Navigation and search](#navigation-and-search): offline maps, routes, USB GPS
 - [Dashboard themes and settings](#dashboard-themes-and-settings)
+- [YouTube](#youtube): search, channels, podcasts, your subscriptions; video only when parked
 - [Jarvis remembers](#jarvis-remembers): your name, notes, places, usual trips, a greeting
 - [Second SD card: Automotive Grade Linux](#second-sd-card-automotive-grade-linux)
 - [Changing settings later](#changing-settings-later)
@@ -330,6 +331,17 @@ docker run --rm -v "${PWD}/nav:/nav:ro" -v "${PWD}/work/nav-data:/out" debian:tr
 ```
 
 Set `NAV_REGIONS` (Geofabrik paths) and `NAV_BBOX` on that `docker run` for other areas. `test/test_nav.py` drives the real service over the data with a simulated GPS.
+
+## YouTube
+
+YouTube plays through the same speakers as your music, as sound while driving. The video shows on the dashboard only when the car is parked: speed 0 from the car, or from the GPS. It needs internet.
+
+- **Voice:** "play Bob Marley on YouTube", "YouTube lofi hip hop", "play the latest from MKBHD", "play the Huberman Lab podcast", "play a mix of Bob Marley", "resume my podcast". A song continues as a YouTube mix.
+- **Dashboard:** The YouTube button (between Music and Jarvis) opens a screen with its own search, your lists (Subscriptions, Watch later, Liked, Playlists, Continue), and **Watch** when parked. Search also shows YouTube results under Music. Some videos (often official music) can't be shown outside YouTube; they keep playing as sound.
+- **Your account (optional):** subscriptions, playlists, Watch later and liked videos need your YouTube sign-in. In Chrome, while signed in to youtube.com, export its cookies with an extension such as "Get cookies.txt LOCALLY", then run `.\install-youtube-cookies.ps1 path\to\cookies.txt`. Those cookies sign in as you, so delete your copy afterwards. Then you can say "play my subscriptions", "play my watch later", "play youtube playlist road trip".
+- **Podcasts resume:** videos over 15 minutes remember where they stopped.
+
+How it works: yt-dlp (with Deno, which it needs for YouTube) lives in its own venv at `/opt/car-jarvis/ytdlp`, and `jarvis-ytdlp-update.timer` updates it weekly, because YouTube changes often and an old yt-dlp stops working. YouTube refuses the player's own connections, so jarvis-brain relays the audio on `127.0.0.1:8097`. TikTok isn't included: its For You and trending feeds can't be read without the app.
 
 ## Jarvis remembers
 

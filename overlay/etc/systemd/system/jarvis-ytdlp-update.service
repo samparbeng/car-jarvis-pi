@@ -1,0 +1,12 @@
+[Unit]
+Description=Car Jarvis: update yt-dlp for YouTube
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/car-jarvis/ytdlp/bin/python
+
+[Service]
+Type=oneshot
+# Only with internet; a failed update leaves the working version in place.
+ExecCondition=/bin/sh -c 'getent ahosts pypi.org >/dev/null'
+ExecStart=/usr/local/sbin/jarvis-ytdlp-update
+Nice=10
