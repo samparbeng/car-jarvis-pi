@@ -54,8 +54,12 @@ def capture_format(idx):
 
 def main():
     want = setting("MIC_DEVICE", "auto").lower()
-    mic = next((c for c in usb_capture_cards()
-                if want in ("", "auto") or want in c[1].lower() or want in c[2].lower()), None)
+    cards = usb_capture_cards()
+    # The named mic if it's plugged in; otherwise a mic-only card before a headset's mic,
+    # so a swapped mic still works.
+    named = [c for c in cards if want not in ("", "auto") and (want in c[1].lower() or want in c[2].lower())]
+    mic_only = [c for c in cards if not glob.glob(f"/proc/asound/card{c[0]}/pcm*p")]
+    mic = (named or mic_only or cards or [None])[0]
     parts = ["# Written by jarvis-audio-setup at boot; edits are overwritten.\n",
              """pcm.jarvis_mix {
     type dmix

@@ -68,6 +68,15 @@ def usb_cards(direction):
     return cards
 
 
+def mic_card():
+    """The card id jarvis-audio-setup picked for the mic, from /etc/asound.conf."""
+    try:
+        m = re.search(r'pcm "hw:CARD=([^,"]+)', open("/etc/asound.conf").read())
+    except OSError:
+        return None
+    return m.group(1) if m else None
+
+
 def bt_connected():
     """True when bluealsa has an A2DP output to a connected device (the car stereo)."""
     try:
@@ -87,9 +96,13 @@ def choose_target():
         return "jarvis_bt", "Bluetooth"
     if mode in ("usb", "auto"):
         want = setting("USB_SPEAKER").strip().lower()
-        for idx, cid, name in usb_cards("p"):
-            if want in ("", "auto") or want in cid.lower() or want in name.lower():
-                return f"plughw:CARD={cid},DEV=0", f"USB: {name}"
+        cards = usb_cards("p")
+        # The named speaker if it's plugged in; otherwise any, so a swapped speaker still plays,
+        # preferring one that isn't the mic's card (a USB mic often has a headphone jack too).
+        named = [c for c in cards if want not in ("", "auto") and (want in c[1].lower() or want in c[2].lower())]
+        mic = mic_card()
+        for idx, cid, name in named or sorted(cards, key=lambda c: c[1] == mic):
+            return f"plughw:CARD={cid},DEV=0", f"USB: {name}"
         return None, "no USB speaker found"
     return None, "Bluetooth not connected"
 
