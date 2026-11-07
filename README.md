@@ -22,6 +22,7 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [In the car](#in-the-car): OBD car data, tablet dashboard, car audio, power, remote start
 - [Navigation and search](#navigation-and-search): offline maps, routes, USB GPS
 - [Dashboard themes and settings](#dashboard-themes-and-settings)
+- [Jarvis remembers](#jarvis-remembers): your name, notes, places, usual trips, a greeting
 - [Second SD card: Automotive Grade Linux](#second-sd-card-automotive-grade-linux)
 - [Changing settings later](#changing-settings-later)
 - [Headless checklist](#headless-checklist)
@@ -329,6 +330,18 @@ docker run --rm -v "${PWD}/nav:/nav:ro" -v "${PWD}/work/nav-data:/out" debian:tr
 ```
 
 Set `NAV_REGIONS` (Geofabrik paths) and `NAV_BBOX` on that `docker run` for other areas. `test/test_nav.py` drives the real service over the data with a simulated GPS.
+
+## Jarvis remembers
+
+Everything stays on the Pi, in `/var/lib/car-jarvis/memory.db`.
+
+- **Your name and notes:** "my name is …", "remember that my oil change is due in March", "remember to pick up the dry cleaning", "what do you remember", "forget about the oil change", "forget that", "forget everything" (it asks you to confirm).
+- **Places:** "remember this place as the gym" while parked there (needs the GPS), then "take me to the gym".
+- **Usual trips:** every navigation is noted by day and hour. After two trips to the same place around the same time on weekdays (or weekends), it offers that trip. "Where do I usually go" lists them.
+- **Conversations carry on:** your last few questions and answers (up to 3 days old) go to the LLM with each new question, so "how many people live there" follows "what's the capital of France". "Where were we" repeats the last exchange.
+- **Greeting:** once each time the Pi starts, it says good morning (by name), the weather where the car is, reminders saved as "remember to …", and offers your usual trip. Say "yes" to go.
+
+Settings on the dashboard turn the greeting and remembering conversations off, list everything it remembers, and forget any of it.
 
 ## Dashboard themes and settings
 

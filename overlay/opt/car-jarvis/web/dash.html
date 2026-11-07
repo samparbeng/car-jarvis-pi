@@ -239,6 +239,14 @@
   #system .span { grid-column:1 / -1; }
   #system .val { font-size:clamp(20px, 2.6vw, 32px); margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #system .wide { grid-column:1 / -1; display:flex; flex-direction:column; gap:12px; }
+  .mem { display:flex; flex-direction:column; gap:6px; }
+  .memRow { display:flex; align-items:center; gap:12px; padding:6px 6px 6px 14px; border-radius:14px; background:rgb(var(--ink) / 0.05); font-size:15px; }
+  .memRow .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .memRow .grow::first-letter { text-transform:uppercase; }
+  .memRow .d { color:var(--muted); font-size:13px; }
+  .memRow button { min-height:44px; min-width:44px; padding:0 12px; border-radius:12px; background:transparent; border:1px solid var(--line); font-size:14px; }
+  .memHead { color:var(--muted); font-size:13px; margin:12px 0 2px; }
+  .memNone { color:var(--muted); font-size:14px; padding:4px 0; }
   #svc { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px; }
   .svc { padding:10px 12px; border-radius:14px; background:rgb(var(--ink) / 0.05); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .svc i { display:inline-block; width:8px; height:8px; border-radius:50%; background:currentColor; margin-right:8px; vertical-align:1px; }
@@ -475,6 +483,7 @@
           <div class="chips">
             <button onclick="ask('how is the car doing')">How's the car?</button>
             <button onclick="ask('what time is it')">What time is it?</button>
+            <button onclick="ask('what do you remember')">What do you remember?</button>
             <button onclick="ask('system status')">System status</button>
             <button onclick="ask('play some music')">Play music</button>
           </div>
@@ -496,6 +505,15 @@
           <div class="pref"><div><div>Internet for maps</div><div class="help">Off keeps search and routes entirely on the Pi.</div></div>
             <div class="seg" data-pref="online"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
           <div class="pref"><div>Volume</div><div class="knobWrap" style="--size:124px"><button class="knobStep" onclick="stepVol(-5)" aria-label="Volume down">−</button><div class="knob" data-knob></div><button class="knobStep" onclick="stepVol(5)" aria-label="Volume up">+</button></div></div>
+        </div>
+        <div class="card span">
+          <div class="label">What Jarvis remembers</div>
+          <div class="pref"><div><div>Greeting when the car starts</div><div class="help">Weather, reminders, and the trip you usually take at this time.</div></div>
+            <div class="seg" data-pref="greeting"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <div class="pref"><div><div>Remember conversations and trips</div><div class="help">Kept only on the Pi. Things you ask it to remember are kept either way.</div></div>
+            <div class="seg" data-pref="memory"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <div id="mem" class="mem"></div>
+          <div class="ctl" style="margin-top:12px"><button class="linkBtn" id="forgetAll" onclick="forgetAll()">Forget everything</button></div>
         </div>
         <div class="card"><div class="label">Network</div><div class="val" id="sNet">–</div><div class="sub" id="sNetSub"></div></div>
         <div class="card"><div class="label">Pi temperature</div><div class="val num" id="sTemp">–</div><div class="sub" id="sPower"></div></div>
@@ -675,9 +693,9 @@ async function slow() {
   if (key !== histKey) {
     histKey = key;
     // Newest first; the list is laid out bottom-up so the latest exchange sits by the input box.
-    $("chat").innerHTML = hist.length ? hist.map(h => `<div class="him">${esc(h.reply || "Done.")}</div><div class="you">${esc(h.text)}</div>`).join("")
+    $("chat").innerHTML = hist.length ? hist.map(h => `<div class="him">${esc(h.reply || "Done.")}</div>` + (h.text ? `<div class="you">${esc(h.text)}</div>` : "")).join("")
       : '<div class="muted" style="margin:auto">Nothing yet. Say “Hey Jarvis”, or type below.</div>';
-    if (hist.length) { $("lastAsked").textContent = "“" + hist[0].text + "”"; $("lastReply").textContent = hist[0].reply || "Done."; }
+    if (hist.length) { $("lastAsked").textContent = hist[0].text ? "“" + hist[0].text + "”" : "Jarvis"; $("lastReply").textContent = hist[0].reply || "Done."; }
   }
 
   const sys = s.system, net = s.network;
@@ -775,7 +793,7 @@ const THEMES = {
   canyon: {name: "Canyon", note: "Warm desert sunset", flavor: "dark"},
   daylight: {name: "Daylight", note: "Bright, for sunny days", flavor: "light"},
 };
-let prefs = {theme: "graphite", home: "art", clock: "12", online: "on"};
+let prefs = {theme: "graphite", home: "art", clock: "12", online: "on", greeting: "on", memory: "on"};
 const timeStr = d => d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", hour12: prefs.clock !== "24"});
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("dashPrefs")) || {}); } catch (e) {}
 
@@ -924,7 +942,34 @@ function placeMe(jump) {
   const driving = tripNow && g.fix;
   map.easeTo({center: [pos.lon, pos.lat], zoom: driving ? 16 : 14, pitch: driving ? 50 : 0, bearing: driving && g.fix.track != null ? g.fix.track : 0, duration: jump ? 400 : 900});
 }
-function onScreen() { if (map) { map.resize(); placeMe(true); } if (document.body.dataset.screen === "search") $("q").focus(); renderNav(); }
+function onScreen() { if (map) { map.resize(); placeMe(true); } if (document.body.dataset.screen === "search") $("q").focus(); if (document.body.dataset.screen === "system") loadMemory(); renderNav(); }
+
+// Settings: what Jarvis remembers, each with a way to forget it.
+function memRow(text, sub, kind, id, label) {
+  return `<div class="memRow"><span class="grow">${esc(text)}${sub ? `<div class="d">${esc(sub)}</div>` : ""}</span>` +
+    `<button onclick='forgetMem(${JSON.stringify(kind)}, ${JSON.stringify(id)})' aria-label="Forget ${esc(text)}">${label || "Forget"}</button></div>`;
+}
+function renderMemory(m) {
+  const day = t => new Date(t * 1000).toLocaleDateString([], {month: "short", day: "numeric"});
+  let h = '<div class="memHead">Your name</div>' + (m.name ? memRow(m.name, "", "name", null) : '<div class="memNone">Not set. Say “my name is …”.</div>');
+  h += '<div class="memHead">Things you asked it to remember</div>' + (m.facts.length ? m.facts.map(f => memRow(f.text, day(f.created), "fact", f.id)).join("")
+    : '<div class="memNone">Nothing yet. Say “remember that my oil change is due in March”.</div>');
+  h += '<div class="memHead">Saved places</div>' + (m.places.length ? m.places.map(p => memRow(p.name, "", "place", p.id)).join("")
+    : '<div class="memNone">None. Say “remember this place as the gym” while parked there.</div>');
+  h += '<div class="memHead">Usual trips</div>' + (m.trips.length ? m.trips.map(t => `<div class="memRow"><span class="grow">${esc(t.name)}<div class="d">${t.n} ${t.n === 1 ? "trip" : "trips"}, last ${day(t.last)}</div></span></div>`).join("") + memRow("All usual trips", "Learned from your navigation", "trips", null, "Clear")
+    : '<div class="memNone">None yet. Jarvis learns them as you navigate.</div>');
+  h += '<div class="memHead">Recent conversation</div>' + (m.talk.length ? memRow(`${m.talk.length} ${m.talk.length === 1 ? "question" : "questions"}`, "Last: " + m.talk[m.talk.length - 1].said, "talk", null, "Clear")
+    : '<div class="memNone">Nothing kept.</div>');
+  $("mem").innerHTML = h;
+}
+async function loadMemory() { try { renderMemory(await (await fetch("/api/memory", {cache: "no-store"})).json()); } catch (e) {} }
+async function forgetMem(kind, id) { try { renderMemory(await (await post("/api/memory/forget", {kind, id})).json()); } catch (e) {} }
+let forgetArmed = 0;
+function forgetAll() {
+  const b = $("forgetAll");
+  if (Date.now() - forgetArmed > 4000) { forgetArmed = Date.now(); b.textContent = "Tap again to forget everything"; setTimeout(() => { b.textContent = "Forget everything"; }, 4000); return; }
+  forgetArmed = 0; b.textContent = "Forget everything"; forgetMem("everything", null);
+}
 
 function renderNav() {
   const t = tripNow, g = nav.gps || {};
@@ -1005,6 +1050,7 @@ async function post(path, body) {
   return fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 applyPrefs(); loadPrefs(); setInterval(loadPrefs, 5000);
+if (document.body.dataset.screen === "system") loadMemory();
 navTick(); setInterval(navTick, 1000);
 async function send(text) { try { await post("/api/command", {text, speak: false}); } catch (e) {} tick(); slow(); }
 function playPause() { send(playing ? "pause" : "resume"); }

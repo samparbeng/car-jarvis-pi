@@ -14,7 +14,7 @@ import urllib.parse
 
 import numpy as np
 
-from . import audio, stt, system
+from . import audio, memory, stt, system
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
                      speak, try_json, write_json_atomic)
 
@@ -148,7 +148,8 @@ def nav_stop(req):
 
 
 PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
-PREFS = {"theme": ("graphite", "midnight", "canyon", "daylight"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off")}
+PREFS = {"theme": ("graphite", "midnight", "canyon", "daylight"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
+         "greeting": ("on", "off"), "memory": ("on", "off")}
 
 
 @api.get("/api/prefs")
@@ -166,6 +167,23 @@ def set_prefs(req):
         saved[k] = v
     write_json_atomic(PREFS_FILE, saved)
     return saved
+
+
+@api.get("/api/memory")
+def get_memory(req):
+    return memory.summary()
+
+
+@api.post("/api/memory/forget")
+def forget_memory(req):
+    kind, item = str(req.body.get("kind", "")), req.body.get("id")
+    if kind == "everything":
+        memory.forget_everything()
+    elif kind == "name":
+        memory.put("name", "")
+    elif not memory.forget(kind, item):
+        return 400, {"error": "unknown kind"}
+    return memory.summary()
 
 
 @api.get("/api/search")

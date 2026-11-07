@@ -3,6 +3,7 @@ import json
 import re
 import urllib.request
 
+from . import memory
 from .common import get_logger, http_json, online, setting
 
 SYSTEM = ("You are {name}, a voice assistant in a car. Your answers are spoken aloud to the driver, "
@@ -11,8 +12,18 @@ SYSTEM = ("You are {name}, a voice assistant in a car. Your answers are spoken a
 log = get_logger("llm")
 
 
-def system_prompt():
-    return SYSTEM.format(name=setting("ASSISTANT_NAME"))
+def system_prompt(extra=""):
+    return SYSTEM.format(name=setting("ASSISTANT_NAME")) + (" " + extra if extra else "")
+
+
+def conversation(question):
+    """(system prompt, messages): what Jarvis remembers, the recent conversation, then the question."""
+    try:
+        extra, earlier = memory.context()
+    except Exception as e:
+        log.warning("memory unavailable: %s", e)
+        extra, earlier = "", []
+    return system_prompt(extra), earlier + [{"role": "user", "content": question}]
 
 
 def mode():
@@ -26,15 +37,14 @@ def cloud_ready():
 
 def ask_cloud(question):
     key, model = setting("CLOUD_LLM_API_KEY"), setting("CLOUD_LLM_MODEL")
+    system, messages = conversation(question)
     if setting("CLOUD_LLM_PROVIDER").lower() == "openai":
         url = (setting("CLOUD_LLM_URL") or "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
-        out = http_json(url, {"model": model, "max_tokens": 200, "messages": [
-            {"role": "system", "content": system_prompt()}, {"role": "user", "content": question}]},
-            headers={"Authorization": f"Bearer {key}"}, timeout=20)
+        out = http_json(url, {"model": model, "max_tokens": 200, "messages": [{"role": "system", "content": system}] + messages},
+                        headers={"Authorization": f"Bearer {key}"}, timeout=20)
         return out["choices"][0]["message"]["content"].strip()
     url = (setting("CLOUD_LLM_URL") or "https://api.anthropic.com").rstrip("/") + "/v1/messages"
-    out = http_json(url, {"model": model, "max_tokens": 200, "system": system_prompt(),
-                          "messages": [{"role": "user", "content": question}]},
+    out = http_json(url, {"model": model, "max_tokens": 200, "system": system, "messages": messages},
                     headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=20)
     return "".join(b.get("text", "") for b in out.get("content", [])).strip()
 
@@ -42,10 +52,10 @@ def ask_cloud(question):
 def ask_local(question, on_sentence=None):
     """Streams the answer from Ollama, handing each finished sentence to on_sentence
     so speech can start before the whole answer is ready."""
+    system, messages = conversation(question)
     body = {"model": setting("LOCAL_LLM_MODEL"), "stream": True, "keep_alive": "30m",
             "options": {"num_predict": 160, "num_ctx": 2048, "temperature": 0.6},
-            "messages": [{"role": "system", "content": system_prompt()},
-                         {"role": "user", "content": question}]}
+            "messages": [{"role": "system", "content": system}] + messages}
     req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     full, pending = "", ""

@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.parse
 
+from . import memory
 from .common import STATE_DIR, Api, get_logger, http_json, online, setting, speak, write_json_atomic, read_json
 
 log = get_logger("nav")
@@ -507,6 +508,10 @@ def post_start(req):
     except Exception as e:
         return 502, {"error": str(e)}
     Trip.begin(r, dest)
+    try:
+        memory.record_trip(dest["name"] or "there", dest["lat"], dest["lon"])   # to learn the usual trips
+    except Exception as e:
+        log.warning("couldn't record the trip: %s", e)
     first = r["steps"][0]["verbal"] if r["steps"] else ""
     return {"ok": True, "live": bool(fix), "distance": say_distance(r["distance_m"]), "duration": say_duration(r["duration_s"]), "first": first,
             "trip": Trip.state()}

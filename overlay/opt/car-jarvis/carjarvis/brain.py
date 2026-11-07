@@ -2,7 +2,9 @@
 
 Everything here works offline: music through Jellyfin, volume, time and date,
 timers, Pi and service status, network info, shutdown. Weather and open
-questions use the internet or the local LLM when available.
+questions use the internet or the local LLM when available. Jarvis remembers
+the driver's name, facts, saved places and usual trips (memory.py), and greets
+the driver once per boot.
 
 API on 127.0.0.1:BRAIN_PORT:
 POST /command {"text": "...", "speak": true}  -> {"intent", "reply"}
@@ -12,6 +14,7 @@ GET  /state
 """
 import datetime
 import json
+import os
 import re
 import subprocess
 import threading
@@ -20,8 +23,8 @@ import urllib.error
 import urllib.parse
 from collections import deque
 
-from . import llm, player, system
-from .common import Api, get_logger, http_json, local_url, online, setting, speak, try_json
+from . import llm, memory, player, system
+from .common import RUN_DIR, Api, get_logger, http_json, local_url, online, setting, speak, try_json
 from .jellyfin import Jellyfin
 
 log = get_logger("brain")
@@ -39,6 +42,8 @@ class Ctx:
     shutdown_timer = None
     car_reason = ""
     clear_pending = 0         # when "clear the codes" was asked; needs a spoken confirmation
+    forget_pending = 0        # when "forget everything" was asked; needs a spoken confirmation
+    suggestion = None         # (time, place) offered in the greeting; "yes" goes there
 
 
 def intent(*patterns):
@@ -46,6 +51,119 @@ def intent(*patterns):
         INTENTS.append(([re.compile(p) for p in patterns], fn))
         return fn
     return deco
+
+
+# ---------------------------------------------------------------- memory
+# First, so "remember that it might rain" isn't taken as a weather question.
+def gps_here():
+    st = nav_call("/state")
+    return st and st["gps"]["fix"]
+
+
+@intent(r"^(?:remember|save|mark) (?:this (?:place|spot|location)|here|where (?:we are|i am)) as (?:my |the )?(.+)$",
+        r"^(?:set|save) (?:this (?:place|spot|location)|here) as (?:my |the )?(.+)$")
+def remember_place(m, text):
+    here = gps_here()
+    if not here:
+        return "I can't tell where we are: the GPS doesn't have a fix."
+    label = memory.save_place(m.group(1), here["lat"], here["lon"])
+    return f"Saved this place as {label}. Say take me to {label} any time."
+
+
+@intent(r"^(?:my name is|call me|i'm called|i am called) ([a-z' -]{2,40})$")
+def my_name(m, text):
+    return f"Nice to meet you, {memory.set_name(m.group(1))}. I'll remember that."
+
+
+@intent(r"^(?:what(?:'s| is) my name|who am i|do you know (?:my name|who i am))$")
+def whats_my_name(m, text):
+    n = memory.name()
+    return f"You're {n}." if n else "You haven't told me yet. Say: my name is, then your name."
+
+
+@intent(r"^(?:remember|don't forget|do not forget|make a note) (?:that )?(.{3,})$")
+def remember(m, text):
+    memory.remember(m.group(1))
+    return "Got it, I'll remember that."
+
+
+@intent(r"^what do you (?:remember|know)(?: about me)?$", r"^what have i (?:told you|asked you to remember)")
+def what_you_remember(m, text):
+    n, fs, ps = memory.name(), memory.facts(5), memory.places()
+    if not (n or fs or ps):
+        return "Nothing yet. Tell me things to remember, like: remember that my oil change is due in March."
+    out = [f"Your name is {n}."] if n else []
+    for f in fs:
+        said = memory.second_person(f["text"])
+        out.append("You need " + said + "." if said.lower().startswith("to ") else said[:1].upper() + said[1:] + ".")
+    if ps:
+        out.append("Saved places: " + ", ".join(p["name"] for p in ps) + ".")
+    return " ".join(out)
+
+
+@intent(r"^forget (?:everything|all of it|all that)(?: you know| about me)?$")
+def forget_everything(m, text):
+    Ctx.forget_pending = time.time()
+    return "That erases everything I remember about you, including your name and places. To go ahead, say: confirm forget everything."
+
+
+@intent(r"^confirm forget(?:ting)? everything$")
+def confirm_forget(m, text):
+    if time.time() - Ctx.forget_pending > 60:
+        return "There's nothing to confirm. Say forget everything first."
+    Ctx.forget_pending = 0
+    memory.forget_everything()
+    return "Done. I've forgotten everything."
+
+
+@intent(r"^forget (?:that|what i (?:just )?said)$")
+def forget_last(m, text):
+    f = memory.forget_last()
+    return f"Forgotten: {memory.second_person(f['text'])}." if f else "There's nothing to forget."
+
+
+@intent(r"^forget (?:about )?(.+)$")
+def forget_about(m, text):
+    what = m.group(1)
+    if what == "it":
+        return None   # "forget it" means never mind
+    p = memory.place(what)
+    if p:
+        memory.forget("place", p["id"])
+        return f"I've forgotten the place {p['name']}."
+    gone = memory.forget_matching(what)
+    if not gone:
+        return f"I don't remember anything about {what}."
+    return "Forgotten." if len(gone) == 1 else f"Forgotten {len(gone)} things."
+
+
+@intent(r"^(?:where were we|what were we (?:talking about|saying)|where did we leave off|pick up where we left off)")
+def where_were_we(m, text):
+    last = memory.last_talk_before(time.time())
+    if not last:
+        return "We haven't talked about anything yet."
+    when = "Earlier today" if time.time() - last["time"] < 86400 else "Last time"
+    return f"{when} you asked: {last['said']}. I said: {last['reply']}"
+
+
+@intent(r"^where do (?:i|we) usually (?:go|drive)", r"^what are my usual (?:trips|places)")
+def usual_places(m, text):
+    trips = [t for t in memory.trip_summary(4) if t["name"]]
+    if not trips:
+        return "I haven't learned your usual trips yet. I learn them as you navigate."
+    return "You most often go to " + ", ".join(f"{t['name']} ({t['n']} times)" for t in trips) + "."
+
+
+@intent(r"^(?:yes|yeah|yep|sure|ok|okay|please do|do it|let's go|go ahead|sounds good)$")
+def accept_suggestion(m, text):
+    if not Ctx.suggestion or time.time() - Ctx.suggestion[0] > 300:
+        return None
+    place = Ctx.suggestion[1]
+    Ctx.suggestion = None
+    out = nav_start(place)
+    if "error" in out:
+        return out["error"][:1].upper() + out["error"][1:] + "."
+    return f"Heading to {place['name']}. {out['distance']}, about {out['duration']}."
 
 
 # ---------------------------------------------------------------- numbers
@@ -381,12 +499,16 @@ def nav_start(place):
 @intent(r"^(?:navigate|directions|drive|route me|take me|get me|bring me|go)(?: me)? to (.+)$", r"^navigate (.+)$", r"^how (?:do|can) i get to (.+)$")
 def navigate_to(m, text):
     where = m.group(1).strip()
-    found = nav_call("/search?q=" + urllib.parse.quote(where))
-    if found is None:
-        return "Navigation isn't running."
-    if not found["results"]:
-        return f"I couldn't find {where}."
-    best = found["results"][0]
+    best = memory.place(where)
+    if best:
+        best = {"name": best["name"], "lat": best["lat"], "lon": best["lon"]}
+    else:
+        found = nav_call("/search?q=" + urllib.parse.quote(where))
+        if found is None:
+            return "Navigation isn't running."
+        if not found["results"]:
+            return f"I couldn't find {where}."
+        best = found["results"][0]
     out = nav_start(best)
     if "error" in out:
         return out["error"][:1].upper() + out["error"][1:] + "."
@@ -555,6 +677,7 @@ def schedule_power(action, verb):
 
 @intent(r"^(?:cancel|never ?mind|nothing|forget it|no|stop listening)$")
 def cancel(m, text):
+    Ctx.suggestion = None
     if Ctx.shutdown_timer:
         Ctx.shutdown_timer.cancel()
         Ctx.shutdown_timer = None
@@ -570,20 +693,25 @@ WEATHER = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45:
            99: "thunderstorms with hail"}
 
 
-@intent(r"weather", r"temperature outside", r"(?:is it|will it|going to) (?:rain|snow)", r"forecast")
-def weather(m, text):
-    lat, lon = setting("WEATHER_LAT"), setting("WEATHER_LON")
+def weather_here():
+    """Today's forecast where the car is (GPS), else at WEATHER_LAT/LON; or a reason string."""
+    here = gps_here()
+    lat, lon = (here["lat"], here["lon"]) if here else (setting("WEATHER_LAT"), setting("WEATHER_LON"))
     if not (lat and lon):
-        return "Weather isn't set up. Add your location to the config file."
+        return "Weather isn't set up. Add your location to the config file, or plug in the GPS."
     if not online():
         return "I need an internet connection for the weather."
-    imperial = setting("UNITS").lower() == "imperial"
     url = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,weather_code"
            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto%s"
-           % (lat, lon, "&temperature_unit=fahrenheit" if imperial else ""))
-    d = try_json(url, timeout=8)
-    if not d:
-        return "I couldn't get the weather right now."
+           % (lat, lon, "&temperature_unit=fahrenheit" if imperial() else ""))
+    return try_json(url, timeout=8) or "I couldn't get the weather right now."
+
+
+@intent(r"weather", r"temperature outside", r"(?:is it|will it|going to) (?:rain|snow)", r"forecast")
+def weather(m, text):
+    d = weather_here()
+    if isinstance(d, str):
+        return d
     cur, day = d["current"], d["daily"]
     return (f"It's {round(cur['temperature_2m'])} degrees and {WEATHER.get(cur['weather_code'], 'unsettled')}. "
             f"Today, high {round(day['temperature_2m_max'][0])}, low {round(day['temperature_2m_min'][0])}, "
@@ -698,6 +826,11 @@ def on_command(req):
         result = handle(text, req.body.get("speak", True))
         resume_if_paused()
     log.info("%r -> %s: %r", text, result["intent"], result["reply"])
+    if result["intent"] == "question":
+        try:
+            memory.log_talk(normalize(text), result["reply"])
+        except Exception as e:
+            log.warning("couldn't save the conversation: %s", e)
     history.appendleft({"time": time.time(), "text": text, **result, "source": req.body.get("source", "web")})
     return result
 
@@ -714,7 +847,64 @@ def state(req):
                     "cloud": bool(setting("CLOUD_LLM_API_KEY"))}}
 
 
+# ---------------------------------------------------------------- greeting
+def weather_heads_up():
+    d = weather_here()
+    if isinstance(d, str):
+        return ""
+    cur, day = d["current"], d["daily"]
+    temp, code = round(cur["temperature_2m"]), cur["weather_code"]
+    out = f"It's {temp} degrees and {WEATHER.get(code, 'unsettled')}."
+    if temp <= (32 if imperial() else 0):
+        out += " It's freezing out, so watch for ice."
+    elif code in (71, 73, 75, 77, 85, 86):
+        out += " Take it easy on the roads."
+    elif (day["precipitation_probability_max"][0] or 0) >= 60 and code not in (61, 63, 65, 80, 81, 82, 95, 96, 99):
+        out += " Rain is likely later."
+    return out
+
+
+def greeting_text():
+    synced = system.clock_synced()
+    hour = datetime.datetime.now().hour
+    part = ("morning" if 4 <= hour < 12 else "afternoon" if 12 <= hour < 17 else "evening") if synced else ""
+    who = memory.name()
+    parts = [(f"Good {part}" if part else "Hello") + (f", {who}." if who else ".")]
+    parts.append(weather_heads_up())
+    todo = [f for f in memory.facts(20) if f["text"].lower().startswith("to ") and time.time() - f["created"] < 7 * 86400]
+    if todo:
+        parts.append("Don't forget " + " and ".join(memory.second_person(f["text"]) for f in todo[:2]) + ".")
+    usual = memory.usual_trip(here=gps_here()) if synced else None
+    if usual and not (nav_call("/state") or {}).get("trip"):
+        Ctx.suggestion = (time.time(), usual)
+        parts.append(f"Around now you usually head to {usual['name']}. Want me to take you there?")
+    return " ".join(p for p in parts if p)
+
+
+def greet():
+    """Once per boot (the Pi starts with the car): wait for the voice, then say hello."""
+    marker = os.path.join(RUN_DIR, "greeted")
+    if os.path.exists(marker) or not memory.pref("greeting"):
+        return
+    for _ in range(60):
+        if try_json(local_url("TTS_PORT", "/health"), timeout=3) is not None:
+            break
+        time.sleep(2)
+    time.sleep(3)   # let the network and GPS settle a little
+    open(marker, "w").close()
+    try:
+        text = greeting_text()
+    except Exception:
+        log.exception("greeting failed")
+        return
+    log.info("greeting: %s", text)
+    with lock:
+        speak(text, wait=True)
+    history.appendleft({"time": time.time(), "text": "", "intent": "greeting", "reply": text, "source": "jarvis"})
+
+
 def main():
+    threading.Thread(target=greet, daemon=True).start()
     log.info("ready")
     api.serve(setting("BRAIN_PORT"))
 
