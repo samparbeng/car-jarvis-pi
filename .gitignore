@@ -8,3 +8,5 @@ __pycache__/
 esp32-remote-start/secrets.h
 # Browser cookies sign in as you (install-youtube-cookies.ps1).
 *cookies*.txt
+# Written by update-pi.ps1 and build.ps1: which commit was installed.
+/overlay/opt/car-jarvis/BUILD

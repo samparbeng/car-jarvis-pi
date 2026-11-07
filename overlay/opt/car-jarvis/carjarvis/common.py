@@ -66,6 +66,23 @@ DEFAULTS = {
 }
 
 
+def version():
+    """The release (VERSION, kept in git) and the commit it was installed from (BUILD, written by
+    update-pi.ps1 or build.ps1 when they copy the code)."""
+    out = {"version": "", "commit": "", "date": "", "modified": False}
+    try:
+        out["version"] = open(os.path.join(APP_DIR, "VERSION"), encoding="utf-8").read().strip()
+        for line in open(os.path.join(APP_DIR, "BUILD"), encoding="utf-8"):
+            key, _, val = line.strip().partition("=")
+            if key in ("commit", "date"):
+                out[key] = val
+            elif key == "modified":
+                out["modified"] = val == "yes"
+    except OSError:
+        pass
+    return out
+
+
 def load_config(path=CONF_FILE):
     """Reads KEY=value lines literally (no shell parsing); quotes are optional."""
     cfg = dict(DEFAULTS)

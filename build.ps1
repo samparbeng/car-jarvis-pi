@@ -32,6 +32,17 @@ if ($running) {
     exit 1
 }
 
+# Which commit this is, for the Version card in Settings (overlay/opt/car-jarvis/BUILD, not in git).
+function Write-BuildInfo($root, $dest) {
+    $commit = git -C $root rev-parse --short HEAD 2>$null
+    if (-not $commit) { return }
+    $date = git -C $root log -1 --format=%cs
+    $changed = git -C $root status --porcelain -- overlay setup.sh requirements.txt | Where-Object { $_ -notmatch "car-jarvis/BUILD$" }
+    $modified = if ($changed) { "yes" } else { "no" }
+    Set-Content -Path $dest -Value "commit=$commit", "date=$date", "modified=$modified" -Encoding ascii
+}
+Write-BuildInfo $here (Join-Path $here "overlay\opt\car-jarvis\BUILD")
+
 # Lets Docker run the Pi's ARM programs (needed once per Docker Desktop restart; harmless to repeat).
 docker run --privileged --rm tonistiigi/binfmt --install arm64 *> $null
 

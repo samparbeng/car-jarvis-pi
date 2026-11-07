@@ -572,6 +572,7 @@
         <div class="card"><div class="label">Pi temperature</div><div class="val num" id="sTemp">–</div><div class="sub" id="sPower"></div></div>
         <div class="card"><div class="label">Memory</div><div class="val num" id="sMem">–</div><div class="bar"><div id="sMemBar"></div></div></div>
         <div class="card"><div class="label">Storage</div><div class="val num" id="sDisk">–</div><div class="bar"><div id="sDiskBar"></div></div></div>
+        <div class="card span"><div class="label">Version</div><div class="val num" id="sVer">–</div><div class="sub" id="sVerSub"></div></div>
         <div class="card wide">
           <div class="label">Services<span class="more" style="color:var(--muted); font-weight:500" id="sCount"></span></div>
           <div id="svc"></div>
@@ -757,7 +758,10 @@ async function slow() {
     if (hist.length) { $("lastAsked").textContent = hist[0].text ? "“" + hist[0].text + "”" : "Jarvis"; $("lastReply").textContent = hist[0].reply || "Done."; }
   }
 
-  const sys = s.system, net = s.network;
+  const sys = s.system, net = s.network, v = s.version || {};
+  $("sVer").textContent = v.version ? "Car Jarvis " + v.version : "Unknown";
+  $("sVerSub").textContent = v.commit ? "Installed from commit " + v.commit + (v.date ? ", " + v.date : "") + (v.modified ? ", with changes not yet committed" : "")
+    : "Install with update-pi.ps1 to record the commit.";
   $("sNet").innerHTML = net.online ? '<span class="ok">Online</span>' : '<span class="warn">Offline</span>';
   $("sNetSub").textContent = net.hotspot ? "Own hotspot" : net.connections.map(c => c.label || c.name).join(", ") || "Not connected";
   const ct = sys.cpu_temp_c;

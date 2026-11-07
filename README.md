@@ -26,6 +26,7 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [Jarvis remembers](#jarvis-remembers): your name, notes, places, usual trips, a greeting
 - [Second SD card: Automotive Grade Linux](#second-sd-card-automotive-grade-linux)
 - [Changing settings later](#changing-settings-later)
+- [Versions](#versions): which release the Pi runs
 - [Headless checklist](#headless-checklist)
 - [Troubleshooting](#troubleshooting)
 - [How it works and why these models](#how-it-works-and-why-these-models)
@@ -393,6 +394,14 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 - For the hotspot, extra Wi-Fi, hostname, time zone or a different local AI model, edit `car-jarvis.conf` in the `car-jarvis-pi` folder and rerun `sudo bash setup.sh`.
 - Changed mic or speaker: set `MIC_DEVICE` / `USB_SPEAKER` back to `auto` in `/etc/car-jarvis/jarvis.conf` (or to part of the name shown by `arecord -l` / `aplay -l`) and run `jarvis restart`.
 - Another Wi-Fi network: `sudo nmcli device wifi connect "Name" password "secret"` (saved for good).
+
+## Versions
+
+Each release has a number in `overlay/opt/car-jarvis/VERSION` and a matching git tag (`v1.0.0`, ...). Every commit is pushed to GitHub, so any change can be looked at or undone.
+
+- **On the Pi:** Settings on the dashboard shows the release and the commit it was installed from (`/opt/car-jarvis/VERSION` and `BUILD`). "With changes not yet committed" means it was installed from a PC with edits that aren't in git.
+- **A new release:** raise the number in `VERSION` (1.0.0 to 1.1.0 for new features, 1.0.1 for fixes), commit, then `git tag v1.1.0` and `git push --tags`.
+- **Going back:** `git checkout v1.0.0`, run `update-pi.ps1`, then `git checkout main` to return.
 
 ## Headless checklist
 

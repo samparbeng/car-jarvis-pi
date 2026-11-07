@@ -16,7 +16,7 @@ import numpy as np
 
 from . import audio, memory, stt, system
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
-                     speak, try_json, write_json_atomic)
+                     speak, try_json, version, write_json_atomic)
 
 log = get_logger("web")
 api = Api()
@@ -242,6 +242,7 @@ def car_dtc(req):
 def status(req):
     return {
         "system": system.summary(),
+        "version": version(),
         "services": system.services(),
         "network": system.network(),
         "listen": read_json(os.path.join(RUN_DIR, "listen.json"), {}),

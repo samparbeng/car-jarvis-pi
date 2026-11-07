@@ -16,6 +16,16 @@ $user = if ($conf.PI_USER) { $conf.PI_USER } else { "jarvis-admin" }
 $pihost = if ($conf.PI_HOSTNAME) { "$($conf.PI_HOSTNAME).local" } else { "car-jarvis.local" }
 $target = "$user@$pihost"
 
+# Which commit this is, for the Version card in Settings (overlay/opt/car-jarvis/BUILD, not in git).
+function Write-BuildInfo($root, $dest) {
+    $commit = git -C $root rev-parse --short HEAD 2>$null
+    if (-not $commit) { return }
+    $date = git -C $root log -1 --format=%cs
+    $changed = git -C $root status --porcelain -- overlay setup.sh requirements.txt | Where-Object { $_ -notmatch "car-jarvis/BUILD$" }
+    $modified = if ($changed) { "yes" } else { "no" }
+    Set-Content -Path $dest -Value "commit=$commit", "date=$date", "modified=$modified" -Encoding ascii
+}
+
 # 1. An SSH key for this PC, and the Pi trusting it.
 $key = Join-Path $env:USERPROFILE ".ssh\id_ed25519"
 if (-not (Test-Path $key)) {
@@ -39,6 +49,7 @@ foreach ($item in "overlay", "setup.sh", "requirements.txt", "car-jarvis.conf.ex
     Copy-Item -Recurse (Join-Path $here $item) $stage
 }
 ssh -n $target "mkdir -p ~/car-jarvis-pi"
+Write-BuildInfo $here (Join-Path $stage "overlay\opt\car-jarvis\BUILD")
 scp -q -r "$stage\*" "${target}:car-jarvis-pi/"
 Write-Host "Running setup.sh on the Pi: installs new packages and services, keeps your settings there (asks for the Pi password for sudo)..."
 ssh -t $target "cd ~/car-jarvis-pi && sudo bash setup.sh --no-test && echo 'Car Jarvis updated.'"
