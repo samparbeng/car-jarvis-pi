@@ -14,7 +14,7 @@ import urllib.parse
 
 import numpy as np
 
-from . import audio, memory, stt, system
+from . import audio, memory, stt, system, youtube
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
                      speak, try_json, version, write_json_atomic)
 
@@ -212,6 +212,21 @@ def youtube_list(req):
 @api.post("/api/youtube/play")
 def youtube_play(req):
     return try_json(local_url("BRAIN_PORT", "/youtube/play"), req.body, timeout=30) or {"error": "the assistant service isn't running"}
+
+
+@api.get("/api/youtube/account")
+def youtube_account(req):
+    return youtube.account()
+
+
+@api.post("/api/youtube/signin")
+def youtube_signin(req):
+    action = "signout" if req.body.get("signout") else "signin"
+    try:
+        youtube.request_signin(action)
+    except OSError as e:
+        return 500, {"error": f"couldn't ask the Pi's desktop: {e}"}
+    return youtube.account()
 
 
 @api.post("/api/music/play")

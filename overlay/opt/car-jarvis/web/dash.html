@@ -572,6 +572,11 @@
         <div class="card"><div class="label">Pi temperature</div><div class="val num" id="sTemp">–</div><div class="sub" id="sPower"></div></div>
         <div class="card"><div class="label">Memory</div><div class="val num" id="sMem">–</div><div class="bar"><div id="sMemBar"></div></div></div>
         <div class="card"><div class="label">Storage</div><div class="val num" id="sDisk">–</div><div class="bar"><div id="sDiskBar"></div></div></div>
+        <div class="card span">
+          <div class="label">YouTube account</div>
+          <div class="pref" style="border:0"><div><div id="ytAcctState">Checking…</div><div class="help" id="ytAcctHelp"></div></div>
+            <button class="linkBtn" id="ytAcctBtn" onclick="ytAccount()">Sign in to YouTube</button></div>
+        </div>
         <div class="card span"><div class="label">Version</div><div class="val num" id="sVer">–</div><div class="sub" id="sVerSub"></div></div>
         <div class="card wide">
           <div class="label">Services<span class="more" style="color:var(--muted); font-weight:500" id="sCount"></span></div>
@@ -1005,7 +1010,29 @@ function placeMe(jump) {
   const driving = tripNow && g.fix;
   map.easeTo({center: [pos.lon, pos.lat], zoom: driving ? 16 : 14, pitch: driving ? 50 : 0, bearing: driving && g.fix.track != null ? g.fix.track : 0, duration: jump ? 400 : 900});
 }
-function onScreen() { if (map) { map.resize(); placeMe(true); } if (document.body.dataset.screen === "search") $("q").focus(); if (document.body.dataset.screen === "system") loadMemory(); renderNav(); }
+function onScreen() { if (map) { map.resize(); placeMe(true); } if (document.body.dataset.screen === "search") $("q").focus(); if (document.body.dataset.screen === "system") { loadMemory(); loadYtAccount(); } renderNav(); }
+
+// Settings: YouTube sign-in happens in a browser on the Pi's own screen (or over VNC).
+let ytAcct = null, ytAcctTimer = null;
+function renderYtAccount(a) {
+  ytAcct = a;
+  const open = a.state === "browser_open";
+  $("ytAcctState").textContent = a.signed_in ? "Signed in" + (open ? ". You can close the browser on the Pi." : "") : open ? "Waiting for you to sign in on the Pi…" : "Not signed in";
+  $("ytAcctHelp").textContent = a.signed_in ? "Subscriptions, Watch later, Liked and Playlists use your account."
+    : !a.desktop ? "The Pi's desktop isn't running, so there's nowhere to show the sign-in. Restart the Pi, or use install-youtube-cookies.ps1."
+    : open ? "Google's sign-in is open on the Pi's screen. No screen? Connect to car-jarvis.local with VNC Viewer from your PC."
+    : "Opens Google's sign-in on the Pi's screen (or over VNC). Your password stays with Google.";
+  $("ytAcctBtn").textContent = a.signed_in ? "Sign out" : open ? "Open it again" : "Sign in to YouTube";
+  $("ytAcctBtn").disabled = !a.desktop && !a.signed_in;
+  clearTimeout(ytAcctTimer);
+  if (open && document.body.dataset.screen === "system") ytAcctTimer = setTimeout(loadYtAccount, 4000);
+}
+async function loadYtAccount() { try { renderYtAccount(await (await fetch("/api/youtube/account", {cache: "no-store"})).json()); } catch (e) {} }
+async function ytAccount() {
+  const signout = !!(ytAcct && ytAcct.signed_in);
+  try { renderYtAccount(await (await post("/api/youtube/signin", {signout})).json()); } catch (e) {}
+  setTimeout(loadYtAccount, 2500);
+}
 
 // Settings: what Jarvis remembers, each with a way to forget it.
 function memRow(text, sub, kind, id, label) {
@@ -1104,7 +1131,7 @@ async function ytList(what) {
   let r = {results: []};
   try { r = await (await fetch("/api/youtube/list?what=" + encodeURIComponent(what), {cache: "no-store"})).json(); } catch (e) {}
   ytItems = r.results || [];
-  const empty = r.error ? (/cookies|account/.test(r.error) ? "Sign the Pi in to YouTube to see this: run install-youtube-cookies.ps1 on your PC." : cap(r.error) + ".")
+  const empty = r.error ? (/account/.test(r.error) ? "Sign in to YouTube to see this: Settings, YouTube account." : cap(r.error) + ".")
     : what === "continue" ? "Nothing to pick up. Long videos remember where they stopped." : "Nothing here.";
   $("ytList").innerHTML = ytItems.length ? ytItems.map((v, i) => videoRow(v, v.kind === "playlist" ? `ytList(${esc(JSON.stringify(v.url))})` : `playYt(ytItems, ${i}, false)`)).join("") : `<div class="none">${esc(empty)}</div>`;
 }
@@ -1208,7 +1235,7 @@ async function post(path, body) {
   return fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 applyPrefs(); loadPrefs(); setInterval(loadPrefs, 5000);
-if (document.body.dataset.screen === "system") loadMemory();
+if (document.body.dataset.screen === "system") { loadMemory(); loadYtAccount(); }
 navTick(); setInterval(navTick, 1000);
 async function send(text) { try { await post("/api/command", {text, speak: false}); } catch (e) {} tick(); slow(); }
 function playPause() { send(playing ? "pause" : "resume"); }

@@ -88,13 +88,14 @@ def main():
     check("explains a missing playlist", "couldn't find a playlist" in r["reply"], r["reply"])
 
     def no_account(name, limit=25):
-        raise youtube.YouTubeError("that needs your YouTube account: copy your cookies to the Pi first")
+        raise youtube.YouTubeError("that needs your YouTube account: sign in from Settings on the dashboard")
     youtube.feed = no_account
     r = say("play my subscriptions")
     check("explains the sign-in when there are no cookies", r["reply"].startswith("That needs your YouTube account"), r["reply"])
 
     check("library music still goes to Jellyfin", say("play bob marley")["intent"] == "play_query")
     check("no cookies until they're installed", not youtube.has_cookies())
+    os.makedirs(youtube.YT_DIR, exist_ok=True)
     open(youtube.COOKIES, "w").write("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tX\tY\n")
     check("... and used once installed", youtube.has_cookies())
 

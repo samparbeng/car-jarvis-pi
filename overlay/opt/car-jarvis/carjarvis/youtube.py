@@ -4,8 +4,10 @@ playlists, Watch later and liked videos.
 yt-dlp lives in its own venv (YTDLP_DIR), updated weekly by jarvis-ytdlp-update.timer, because
 YouTube changes often and an old yt-dlp stops working. It uses Deno (same venv) for YouTube's scripts.
 
-Cookies: STATE_DIR/youtube-cookies.txt, a cookies.txt export from a browser signed in to YouTube
-(install-youtube-cookies.ps1 copies it). Without it, search, channels and mixes still work.
+Signing in: Settings on the dashboard opens Google's sign-in in a browser on the Pi's desktop
+(jarvis-youtube-signin), which leaves the account's cookies in YT_DIR/cookies.txt; or
+install-youtube-cookies.ps1 copies a cookies.txt exported from a PC. Without them, search,
+channels and mixes still work.
 Long videos (podcasts) remember where they stopped: STATE_DIR/youtube-positions.json.
 
 The player streams audio from a relay on 127.0.0.1:YT_RELAY_PORT (/yt/<video id>): YouTube's servers
@@ -26,7 +28,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .common import STATE_DIR, get_logger, read_json, setting, write_json_atomic
 
 log = get_logger("youtube")
-COOKIES = os.path.join(STATE_DIR, "youtube-cookies.txt")
+YT_DIR = os.path.join(STATE_DIR, "youtube")
+COOKIES = os.path.join(YT_DIR, "cookies.txt")
+SIGNIN_STATUS = os.path.join(YT_DIR, "status.json")
 POSITIONS = os.path.join(STATE_DIR, "youtube-positions.json")
 LONG_S = 15 * 60          # videos this long resume where they stopped
 FEEDS = {"subscriptions": ":ytsubs", "watch later": ":ytwatchlater", "liked": "https://www.youtube.com/playlist?list=LL",
@@ -67,7 +71,7 @@ def run(target, limit=20, timeout=40, need_cookies=False):
     if not ready():
         raise YouTubeError("YouTube isn't installed yet")
     if need_cookies and not has_cookies():
-        raise YouTubeError("that needs your YouTube account: copy your cookies to the Pi first")
+        raise YouTubeError("that needs your YouTube account: sign in from Settings on the dashboard")
     out = ytdlp(["--flat-playlist", "-j", "--ignore-errors", "-I", f"1:{limit}", "--", target], timeout)
     entries = []
     for line in out.stdout.splitlines():
@@ -116,6 +120,22 @@ def stream_url(vid):
 def video_id(url):
     m = ID_RE.search(url or "")
     return m.group(1) if m else None
+
+
+# ---------------------------------------------------------------- the account
+def account():
+    """Sign-in state for the dashboard. desktop: the sign-in helper is running on the Pi's desktop."""
+    st = read_json(SIGNIN_STATUS, {}) or {}
+    return {"signed_in": has_cookies(), "state": st.get("state") or ("signed_in" if has_cookies() else "signed_out"),
+            "desktop": time.time() - (st.get("alive") or 0) < 15}
+
+
+def request_signin(action):
+    """Asks the desktop helper to open the sign-in browser ("signin") or to sign out ("signout")."""
+    with open(os.path.join(YT_DIR, "request"), "w") as f:
+        f.write(action)
+    if action == "signout" and not account()["desktop"] and os.path.exists(COOKIES):
+        os.remove(COOKIES)    # the helper isn't running; at least stop using the account here
 
 
 # ---------------------------------------------------------------- what to play

@@ -1,0 +1,124 @@
+#!/usr/bin/python3
+"""Signs Car Jarvis in to YouTube through a browser on the Pi's desktop.
+
+Runs in the desktop session (started by /etc/xdg/autostart/car-jarvis-youtube.desktop) as the login
+user. The dashboard asks for a sign-in or sign-out by writing YT_DIR/request; this opens Google's
+normal sign-in page in Chromium with its own profile (YT_DIR/browser), and while that browser is open
+and after it closes, copies its YouTube cookies to YT_DIR/cookies.txt for yt-dlp. Google's sign-in,
+including 2-step verification, happens only in the browser; nothing here sees the password.
+
+YT_DIR/status.json tells the dashboard what's happening: {"state", "time", "alive"}.
+"""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+YT_DIR = "/var/lib/car-jarvis/youtube"
+PROFILE = os.path.join(YT_DIR, "browser")
+COOKIES = os.path.join(YT_DIR, "cookies.txt")
+STATUS = os.path.join(YT_DIR, "status.json")
+REQUEST = os.path.join(YT_DIR, "request")
+YTDLP = "/opt/car-jarvis/ytdlp/bin/yt-dlp"
+SIGN_IN_URL = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F"
+browser = None
+state = {"state": "signed_in" if os.path.exists(COOKIES) else "signed_out", "time": time.time()}
+
+
+def write_status(**changes):
+    state.update(changes, alive=time.time())
+    tmp = STATUS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(state, f)
+    os.replace(tmp, STATUS)
+
+
+def export_cookies():
+    """Copies the browser's cookies for yt-dlp and checks they open the subscriptions feed.
+    Returns True when signed in."""
+    if not os.path.isdir(PROFILE):
+        return False
+    tmp = os.path.join(YT_DIR, "cookies.new")
+    env = dict(os.environ, PATH=os.path.dirname(YTDLP) + ":/usr/bin:/bin")
+    try:
+        out = subprocess.run([YTDLP, "--no-warnings", "--cookies-from-browser", f"chromium+basictext:{PROFILE}",
+                              "--cookies", tmp, "--flat-playlist", "-I", "1", "-j", ":ytsubs"],
+                             capture_output=True, text=True, timeout=90, env=env)
+    except subprocess.TimeoutExpired:
+        return False
+    if out.returncode == 0 and out.stdout.strip() and os.path.exists(tmp):
+        os.chmod(tmp, 0o660)
+        os.replace(tmp, COOKIES)
+        return True
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    return False
+
+
+def open_browser():
+    global browser
+    if browser and browser.poll() is None:
+        return
+    os.makedirs(PROFILE, exist_ok=True)
+    browser = subprocess.Popen(["chromium", f"--user-data-dir={PROFILE}", "--password-store=basic", "--no-first-run",
+                                "--no-default-browser-check", "--start-maximized", "--hide-crash-restore-bubble",
+                                # Without this the desktop asks to allow the camera as Chromium starts.
+                                "--disable-features=WebRtcPipeWireCamera", SIGN_IN_URL],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    write_status(state="browser_open", time=time.time())
+
+
+def sign_out():
+    global browser
+    if browser and browser.poll() is None:
+        browser.send_signal(signal.SIGTERM)
+        try:
+            browser.wait(10)
+        except subprocess.TimeoutExpired:
+            browser.kill()
+    browser = None
+    shutil.rmtree(PROFILE, ignore_errors=True)
+    for f in (COOKIES, os.path.join(YT_DIR, "cookies.new")):
+        if os.path.exists(f):
+            os.remove(f)
+    write_status(state="signed_out", time=time.time())
+
+
+def main():
+    global browser
+    os.umask(0o007)    # the jarvis services (same group) read and update the cookies
+    if not os.path.isdir(YT_DIR):
+        sys.exit(f"{YT_DIR} is missing: run setup.sh")
+    write_status()
+    last_export = 0
+    while True:
+        if os.path.exists(REQUEST):
+            try:
+                action = open(REQUEST).read().strip()
+                os.remove(REQUEST)
+            except OSError:
+                action = ""
+            if action == "signin":
+                open_browser()
+            elif action == "signout":
+                sign_out()
+        if browser:
+            closed = browser.poll() is not None
+            # While the browser is open, check every 15 s, so the dashboard says "signed in" soon after.
+            if closed or time.time() - last_export > 15:
+                last_export = time.time()
+                if export_cookies():
+                    write_status(state="signed_in", time=time.time())
+                elif closed:
+                    write_status(state="signed_in" if os.path.exists(COOKIES) else "signed_out", time=time.time())
+            if closed:
+                browser = None
+        write_status()
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()

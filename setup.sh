@@ -238,6 +238,10 @@ fi
 
 # ---------------------------------------------------------------- YouTube
 # yt-dlp and Deno in their own venv, updated weekly by jarvis-ytdlp-update.timer.
+# The sign-in (jarvis-youtube-signin, on the desktop as the login user) and the services share
+# STATE/youtube through the jarvis group.
+install -d -m 2770 -o jarvis -g jarvis "$STATE/youtube"
+[ -f "$STATE/youtube-cookies.txt" ] && mv "$STATE/youtube-cookies.txt" "$STATE/youtube/cookies.txt" && chmod 660 "$STATE/youtube/cookies.txt"
 if step youtube "Installing yt-dlp for YouTube"; then
     sh "$HERE/overlay/usr/local/sbin/jarvis-ytdlp-update"
     finish youtube

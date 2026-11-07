@@ -1,5 +1,5 @@
-# Signs the Pi in to your YouTube account (for subscriptions, playlists, Watch later and liked videos)
-# by copying a cookies.txt file from your browser:
+# Another way to sign the Pi in to your YouTube account (the usual way: Settings on the dashboard,
+# YouTube account), by copying a cookies.txt file from your browser:
 #   1. In Chrome, sign in to youtube.com, then use an extension such as "Get cookies.txt LOCALLY"
 #      to export the cookies for youtube.com (Netscape format).
 #   2. .\install-youtube-cookies.ps1 C:\path\to\youtube.com_cookies.txt
@@ -27,7 +27,7 @@ scp $Cookies "${target}:.yt-cookies/cookies.txt"
 if ($LASTEXITCODE -ne 0) { Write-Host "The copy failed." -ForegroundColor Red; exit 1 }
 
 Write-Host "Installing them (type the Pi password at [sudo] password; nothing shows while you type)..." -ForegroundColor Cyan
-ssh -t $target 'sudo install -m 600 -o jarvis -g jarvis ~/.yt-cookies/cookies.txt /var/lib/car-jarvis/youtube-cookies.txt; s=$?; rm -rf ~/.yt-cookies; exit $s'
+ssh -t $target 'sudo install -d -m 2770 -o jarvis -g jarvis /var/lib/car-jarvis/youtube && sudo install -m 660 -o jarvis -g jarvis ~/.yt-cookies/cookies.txt /var/lib/car-jarvis/youtube/cookies.txt; s=$?; rm -rf ~/.yt-cookies; exit $s'
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Done. Try: hey Jarvis, play my subscriptions. You can close this window." -ForegroundColor Green
 } else {

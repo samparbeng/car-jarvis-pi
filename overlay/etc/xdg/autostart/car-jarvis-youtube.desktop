@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Car Jarvis YouTube sign-in
+Comment=Opens YouTube's sign-in on this screen when asked from the Car Jarvis dashboard
+Exec=/usr/local/bin/jarvis-youtube-signin
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
