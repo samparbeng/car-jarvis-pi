@@ -316,6 +316,116 @@
     #system .wide { overflow:visible; }
     #heard { left:50%; bottom:84px; }
   }
+
+  /* ================================================================ Premium look
+     Deep black, frosted-glass panels with a fine light edge, crisp Inter type, slim gauges,
+     and a faint ambient light line along the bottom, like a modern luxury car's screens.
+     These rules sit on top of the layout above: they change how things look, not where they go. */
+  @font-face { font-family:"Inter"; src:url("/vendor/inter-latin-wght.woff2") format("woff2"); font-weight:100 900; font-display:swap; }
+  :root, :root[data-theme="graphite"] { --bg:#050607; --card:#111316; --card2:#15171b; --text:#f1f2f4; --muted:#878c94; --soft:#c4c8ce;
+          --accent:#e6e9ee; --on-accent:#0b0c0e; --amb:180 196 220; }
+  :root[data-theme="midnight"] { --bg:#040712; --card:#0d1424; --card2:#111a2e; --text:#eef3fd; --muted:#8392b0; --accent:#9cbcff; --on-accent:#050914; --amb:110 150 255; }
+  :root[data-theme="canyon"] { --bg:#0b0807; --card:#1a1310; --card2:#211813; --text:#f6ece2; --muted:#a7958a; --accent:#e9aa78; --on-accent:#140c08; --amb:235 160 105; }
+  :root[data-theme="daylight"] { --bg:#eceae4; --card:#ffffff; --card2:#f7f6f2; --accent:#1f5c96; --on-accent:#ffffff; --amb:31 92 150; }
+  :root { --glass:linear-gradient(180deg, rgb(var(--ink) / .075), rgb(var(--ink) / .025) 60%, rgb(var(--ink) / .02));
+          --edge:rgb(var(--ink) / .09); --edgeTop:rgb(var(--ink) / .16); --shadow:0 18px 40px rgb(0 0 0 / .38), 0 2px 6px rgb(0 0 0 / .25);
+          --radius:24px; }
+  :root[data-theme="daylight"] { --glass:linear-gradient(180deg, rgb(255 255 255 / .92), rgb(255 255 255 / .78));
+          --edge:rgb(20 24 28 / .08); --edgeTop:rgb(255 255 255 / .9); --shadow:0 14px 34px rgb(30 40 60 / .10), 0 2px 6px rgb(30 40 60 / .06); }
+
+  html, body { font-family:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-feature-settings:"cv11", "ss01", "tnum" 0;
+               -webkit-font-smoothing:antialiased; letter-spacing:-.005em; }
+  html { background:
+           radial-gradient(120% 70% at 50% -10%, rgb(var(--amb) / .10), transparent 60%),
+           radial-gradient(80% 60% at 100% 110%, rgb(var(--amb) / .05), transparent 60%), var(--bg); }
+  :root[data-theme="daylight"] html, :root[data-theme="daylight"] { background:radial-gradient(120% 70% at 50% -10%, #fff, transparent 60%), var(--bg); }
+
+  /* A faint line of ambient light along the bottom edge */
+  body::after { content:""; position:fixed; left:12%; right:12%; bottom:0; height:2px; z-index:3; pointer-events:none;
+    background:linear-gradient(90deg, transparent, rgb(var(--amb) / .45) 30%, rgb(var(--amb) / .45) 70%, transparent); opacity:.55; }
+
+  /* Glass panels */
+  .card, .hmusic, #q, #ytQ, .composer input, .pill, #backBtn, nav {
+    background:var(--glass), color-mix(in srgb, var(--card) 70%, transparent);
+    -webkit-backdrop-filter:blur(22px) saturate(140%); backdrop-filter:blur(22px) saturate(140%);
+    border:1px solid var(--edge); box-shadow:var(--shadow), inset 0 1px 0 var(--edgeTop); }
+  .card { border-radius:var(--radius); padding:18px 20px; }
+  .hmusic { border-radius:var(--radius); }
+  .label { font-size:clamp(10.5px, 1vw, 12.5px); letter-spacing:.14em; font-weight:600; color:var(--muted); }
+  .label svg { opacity:.8; }
+
+  /* Navigation rail: a floating glass capsule; the current screen gets a soft lit pad */
+  nav { border-radius:40px; padding:8px; gap:4px; }
+  nav a { width:56px; height:56px; color:var(--muted); position:relative; }
+  nav a:hover { color:var(--text); }
+  nav a.on { color:var(--text); background:linear-gradient(180deg, rgb(var(--ink) / .16), rgb(var(--ink) / .07));
+             box-shadow:inset 0 1px 0 rgb(var(--ink) / .22), 0 6px 16px rgb(0 0 0 / .3); }
+  nav a.on::before { content:""; position:absolute; left:-6px; top:50%; width:3px; height:22px; margin-top:-11px; border-radius:3px;
+                     background:rgb(var(--amb) / .9); }
+
+  /* Header */
+  #clock { font-size:clamp(16px, 1.6vw, 21px); font-weight:500; letter-spacing:-.01em; }
+  .pill { padding:7px 14px; font-size:13px; font-weight:500; box-shadow:inset 0 1px 0 var(--edgeTop); }
+  #backBtn { border-radius:50%; box-shadow:inset 0 1px 0 var(--edgeTop); }
+
+  /* Buttons: quiet glass; the main action is a lit pearl */
+  button { border-radius:18px; border:1px solid var(--edge); background:linear-gradient(180deg, rgb(var(--ink) / .10), rgb(var(--ink) / .04));
+           box-shadow:inset 0 1px 0 rgb(var(--ink) / .10); font-weight:550; transition:transform .12s, background .15s; }
+  button:active { transform:scale(.96); background:rgb(var(--ink) / .14); }
+  button.main, .hmusic button.hplay, .primary, .seg button.on {
+    background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 100%, #fff 12%), var(--accent)); color:var(--on-accent); border:0;
+    box-shadow:0 8px 22px rgb(var(--amb) / .22), inset 0 1px 0 rgb(255 255 255 / .45); }
+  .hmusic button { background:transparent; border:0; box-shadow:none; }
+  .chips button { border-radius:999px; padding:0 16px; font-weight:500; }
+  .linkBtn { border-radius:18px; background:linear-gradient(180deg, rgb(var(--ink) / .10), rgb(var(--ink) / .04)); box-shadow:inset 0 1px 0 rgb(var(--ink) / .10); }
+  .seg { border-radius:16px; background:rgb(var(--ink) / .04); padding:3px; gap:3px; }
+  .seg button { border-radius:12px; border:0; box-shadow:none; background:transparent; }
+
+  /* Numbers: large and light */
+  .num { font-weight:500; letter-spacing:-.03em; }
+  .hspeed { font-weight:150; letter-spacing:-.055em; }
+  .hunit { font-weight:500; letter-spacing:.1em; text-transform:uppercase; font-size:clamp(12px, 1.2vw, 15px); }
+  #drive .val { font-weight:250; letter-spacing:-.04em; }
+  #system .val { font-weight:350; }
+  .htabs .val { font-weight:350; }
+  #hGreet { font-weight:250; letter-spacing:-.02em; }
+  #music .title, #youtube .title { font-weight:600; letter-spacing:-.025em; }
+  #tDist { font-weight:250; }
+
+  /* Bars and gauges: hairline tracks, a soft lit fill */
+  .bar { height:5px; background:rgb(var(--ink) / .08); }
+  .bar div { background:linear-gradient(90deg, rgb(var(--amb) / .55), var(--accent)); }
+  .track { stroke:rgb(var(--ink) / .06); }
+  .tick { stroke:rgb(var(--ink) / .16); } .tick.major { stroke:rgb(var(--ink) / .5); }
+  .dial text { letter-spacing:-.02em; }
+
+  /* Home: the bottom strip becomes a glass shelf */
+  .hbar { border-top:1px solid var(--edge); background:var(--glass), color-mix(in srgb, var(--bg) 70%, transparent);
+          -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); box-shadow:inset 0 1px 0 var(--edgeTop); }
+  .plate { -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); border:1px solid var(--edge); box-shadow:inset 0 1px 0 var(--edgeTop); }
+  .hmusic .art, .art { background:linear-gradient(145deg, rgb(var(--amb) / .22), rgb(var(--ink) / .05)); color:var(--soft); }
+  #music .art { border:1px solid var(--edge); box-shadow:var(--shadow), inset 0 1px 0 var(--edgeTop); position:relative; overflow:hidden; }
+  #music .art .artScene { position:absolute; inset:0; width:100%; height:100%; }
+  #music .art > svg:not(.artScene) { position:relative; width:26%; height:26%; opacity:.85; }
+
+  /* Lists, results, chat */
+  .hit { border-top-color:rgb(var(--ink) / .06); border-radius:12px; padding:10px 8px; }
+  .hit:active { background:rgb(var(--ink) / .06); }
+  .vthumb, .nowYt img { border-radius:12px; box-shadow:0 6px 16px rgb(0 0 0 / .35); }
+  .you { background:linear-gradient(180deg, rgb(var(--ink) / .16), rgb(var(--ink) / .10)); }
+  .him { background:rgb(var(--ink) / .03); border-color:var(--edge); }
+  .memRow { background:rgb(var(--ink) / .045); border:1px solid rgb(var(--ink) / .05); }
+  .themeBtn { border-radius:18px; border:1px solid var(--edge); }
+  .themeBtn.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+
+  /* Phones: lighter blur (cheaper), same look */
+  @media (max-width: 860px) {
+    .card, .hmusic, nav { -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+    nav { border-radius:22px; padding:6px; gap:2px; }
+    nav a { width:auto; height:58px; border-radius:14px; }
+    nav a.on::before { left:50%; top:auto; bottom:4px; width:18px; height:3px; margin:0 0 0 -9px; }
+    body::after { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -856,9 +966,9 @@ document.querySelectorAll("[data-knob]").forEach(k => {
 
 // ---------------------------------------------------------------- themes and settings
 const THEMES = {
-  graphite: {name: "Graphite", note: "Quiet city at night", flavor: "dark"},
-  midnight: {name: "Midnight", note: "Mountains under the stars", flavor: "dark"},
-  canyon: {name: "Canyon", note: "Warm desert sunset", flavor: "dark"},
+  graphite: {name: "Graphite", note: "Silver light on black", flavor: "dark"},
+  midnight: {name: "Midnight", note: "Deep blue night", flavor: "dark"},
+  canyon: {name: "Canyon", note: "Warm amber light", flavor: "dark"},
   daylight: {name: "Daylight", note: "Bright, for sunny days", flavor: "light"},
 };
 let prefs = {theme: "graphite", home: "art", clock: "12", online: "on", greeting: "on", memory: "on"};
@@ -867,62 +977,51 @@ try { Object.assign(prefs, JSON.parse(localStorage.getItem("dashPrefs")) || {});
 
 // Repeatable pseudo-random numbers, so each scene draws the same every time.
 function seeded(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
-function ridge(seed, y, amp, fill) {
-  const r = seeded(seed), a = [r() * 6, r() * 6, r() * 6];
-  let d = "M0 1000";
-  for (let x = 0; x <= 1600; x += 20) d += `L${x} ${(y - amp * (Math.sin(x / 210 + a[0]) * .55 + Math.sin(x / 95 + a[1]) * .3 + Math.sin(x / 37 + a[2]) * .15)).toFixed(1)}`;
-  return `<path d="${d}L1600 1000Z" fill="${fill}"/>`;
-}
-function hills(seed, y, amp, fill) {
-  const r = seeded(seed), a = [r() * 6, r() * 6];
-  let d = "M0 1000";
-  for (let x = 0; x <= 1600; x += 20) d += `L${x} ${(y - amp * (Math.sin(x / 340 + a[0]) * .7 + Math.sin(x / 150 + a[1]) * .3)).toFixed(1)}`;
-  return `<path d="${d}L1600 1000Z" fill="${fill}"/>`;
-}
-function skyline(seed, base, minH, maxH, fill, windows) {
-  const r = seeded(seed); let x = -20, out = "";
-  while (x < 1620) {
-    const w = 50 + r() * 90, h = minH + r() * (maxH - minH);
-    out += `<rect x="${x.toFixed(0)}" y="${(base - h).toFixed(0)}" width="${w.toFixed(0)}" height="${(h + 300).toFixed(0)}" fill="${fill}"/>`;
-    if (windows) for (let wy = base - h + 16; wy < base - 8; wy += 22) for (let wx = x + 10; wx < x + w - 10; wx += 18)
-      if (r() < .13) out += `<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="6" height="9" fill="${windows}"/>`;
-    x += w + r() * 14;
+let sceneId = 0;
+// Home's backdrop: dark glass with a few fine ribbons of light flowing across, tinted per theme.
+const SCENES = {
+  graphite: {bg: ["#050607", "#0b0d10", "#121519"], line: "#c9d4e4", haze: "#8fa3c0"},
+  midnight: {bg: ["#03050d", "#07102a", "#0d1a3d"], line: "#8fb2ff", haze: "#3f66d6"},
+  canyon: {bg: ["#090605", "#1a0f0a", "#2a160d"], line: "#f2b37e", haze: "#c46a33"},
+  daylight: {bg: ["#f3f2ee", "#e9ecef", "#dfe5ec"], line: "#2b5f93", haze: "#9fb7d0"},
+};
+function ribbons(seed, n, color, y0, spread, opacity) {
+  const r = seeded(seed), id = "rb" + sceneId;
+  let out = `<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${color}" stop-opacity="0"/>`
+    + `<stop offset=".35" stop-color="${color}" stop-opacity="1"/><stop offset=".7" stop-color="${color}" stop-opacity=".8"/>`
+    + `<stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`;
+  const a = r() * 6, b = r() * 6;
+  for (let k = 0; k < n; k++) {
+    const t = k / (n - 1), off = (t - .5) * spread;
+    let d = "";
+    for (let x = -50; x <= 1650; x += 25) {
+      const y = y0 + off * (1 + .6 * Math.sin(x / 520 + b)) + 70 * Math.sin(x / 380 + a + t * .9) + 26 * Math.sin(x / 170 + b + t * 2);
+      d += (d ? "L" : "M") + x + " " + y.toFixed(1);
+    }
+    const o = opacity * (.35 + .65 * Math.sin(Math.PI * t));
+    out += `<path d="${d}" fill="none" stroke="url(#${id})" stroke-width="${(1 + 1.4 * Math.sin(Math.PI * t)).toFixed(2)}" opacity="${o.toFixed(3)}"/>`;
   }
   return out;
 }
-let sceneId = 0;
 function sceneSvg(theme, attrs) {
-  const id = "sky" + (++sceneId);
-  const sky = stops => `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient></defs><rect width="1600" height="1000" fill="url(#${id})"/>`;
-  let art = "";
-  if (theme === "graphite") {
-    art = sky([[0, "#0d0e10"], [.6, "#17191d"], [.82, "#25282d"]]) + skyline(11, 760, 90, 300, "#1b1d21") + skyline(29, 830, 60, 230, "#131518", "#6d6a5e")
-      + `<rect y="830" width="1600" height="170" fill="#0b0c0e"/><rect y="830" width="1600" height="2" fill="#2c2f34"/>`;
-    for (let x = -40; x < 1640; x += 170) art += `<rect x="${x}" y="905" width="90" height="4" fill="#33363b"/>`;
-  } else if (theme === "midnight") {
-    const r = seeded(7); let stars = "";
-    for (let i = 0; i < 150; i++) stars += `<circle cx="${(r() * 1600).toFixed(0)}" cy="${(r() * 560).toFixed(0)}" r="${(.7 + r() * 1.3).toFixed(1)}" fill="#dfe8ff" opacity="${(.2 + r() * .6).toFixed(2)}"/>`;
-    art = sky([[0, "#070c1a"], [.55, "#13234a"], [.8, "#2a4274"]]) + stars
-      + `<path d="M1050 120a62 62 0 1 0 62 88a50 50 0 1 1 -62 -88Z" fill="#dfe6f5"/>`
-      + ridge(13, 620, 90, "#233863") + ridge(31, 700, 100, "#182a4f") + ridge(53, 790, 80, "#0f1c38") + ridge(71, 890, 55, "#080f22");
-  } else if (theme === "canyon") {
-    art = sky([[0, "#1d1412"], [.42, "#6e3a2a"], [.68, "#c9794a"], [.8, "#ecb077"]]) + `<circle cx="880" cy="640" r="74" fill="#f6d9a6"/>`
-      + `<path d="M0 760L70 760L92 590L300 582L326 700L470 712L500 640L610 636L640 760L1000 770L1030 610L1120 604L1150 520L1330 516L1356 640L1470 648L1490 720L1600 730L1600 1000L0 1000Z" fill="#7c3f2a"/>`
-      + `<path d="M0 840L200 830L232 730L420 726L452 830L800 850L1160 840L1190 770L1380 764L1410 850L1600 846L1600 1000L0 1000Z" fill="#4e2619"/>`
-      + `<path d="M0 925Q400 880 800 915T1600 900L1600 1000L0 1000Z" fill="#23120c"/>`;
-  } else {
-    art = sky([[0, "#cfe3ee"], [.62, "#eef2ea"], [.75, "#f7f1df"]]) + `<circle cx="1120" cy="210" r="62" fill="#fbf1cc"/>`
-      + hills(17, 650, 70, "#c9d8c6") + hills(37, 730, 70, "#a9c4a4") + hills(59, 820, 60, "#88ab85") + hills(83, 915, 44, "#6d9270")
-      + `<path d="M730 1000C770 930 880 900 840 850S760 790 800 752" fill="none" stroke="#f4f2ec" stroke-width="9" stroke-linecap="round" opacity=".85"/>`;
-  }
-  return `<svg ${attrs} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${art}</svg>`;
+  const id = "sky" + (++sceneId), sc = SCENES[theme] || SCENES.graphite;
+  const art = `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${sc.bg[0]}"/>`
+    + `<stop offset=".6" stop-color="${sc.bg[1]}"/><stop offset="1" stop-color="${sc.bg[2]}"/></linearGradient>`
+    + `<radialGradient id="${id}h" cx=".5" cy=".72" r=".55"><stop offset="0" stop-color="${sc.haze}" stop-opacity=".22"/>`
+    + `<stop offset="1" stop-color="${sc.haze}" stop-opacity="0"/></radialGradient></defs>`
+    + `<rect width="1600" height="1000" fill="url(#${id})"/><rect width="1600" height="1000" fill="url(#${id}h)"/>`
+    + ribbons(theme.length * 7 + 3, 14, sc.line, 640, 150, theme === "daylight" ? .4 : .5)
+    + ribbons(theme.length * 11 + 5, 9, sc.line, 760, 90, theme === "daylight" ? .22 : .25);
+  return `<svg ${attrs} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
 }
-
 function themeColor(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 let drawnScene = "";
 function applyPrefs() {
   document.documentElement.dataset.theme = prefs.theme;
-  if (drawnScene !== prefs.theme) { drawnScene = prefs.theme; $("scene").innerHTML = sceneSvg(prefs.theme, ""); document.querySelector('meta[name="theme-color"]').content = themeColor("--bg"); }
+  if (drawnScene !== prefs.theme) {
+    drawnScene = prefs.theme; $("scene").innerHTML = sceneSvg(prefs.theme, ""); document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
+    document.querySelector("#music .art").innerHTML = sceneSvg(prefs.theme, 'class="artScene"') + '<svg><use href="#i-note"/></svg>';
+  }
   document.querySelectorAll(".themeBtn").forEach(b => b.classList.toggle("on", b.dataset.theme === prefs.theme));
   document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.classList.toggle("on", prefs[g.dataset.pref] === b.dataset.v)));
   document.body.classList.toggle("homeMap", prefs.home === "map" || !!tripNow);

@@ -47,7 +47,7 @@ api.get("/dash")(page("dash.html"))  # the tablet dashboard
 
 
 TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
-         ".png": "image/png", ".pmtiles": "application/octet-stream"}
+         ".png": "image/png", ".pmtiles": "application/octet-stream", ".woff2": "font/woff2", ".txt": "text/plain"}
 
 
 def send_file(req, root, rest):
