@@ -46,8 +46,7 @@ class Ctx:
     forget_pending = 0        # when "forget everything" was asked; needs a spoken confirmation
     suggestion = None         # (time, place) offered in the greeting; "yes" goes there
     do_speak = True           # the command being handled will be answered aloud
-    yt_items = {}             # watch URL -> YouTube entry, for what's queued
-    watching = False          # the video is showing on the dashboard; the player is paused
+    yt_items = {}             # stream URL -> YouTube entry, for what's queued
 
 
 def intent(*patterns):
@@ -177,7 +176,7 @@ def queue_videos(videos, start=0):
     Ctx.queue_titles = {u: v["title"] + (f" from {v['channel']}" if v.get("channel") else "") for u, v in zip(urls, videos)}
     Ctx.yt_items = dict(zip(urls, videos))
     player.play(urls, None, start)
-    Ctx.paused_for_wake = Ctx.watching = False
+    Ctx.paused_for_wake = False
 
 
 def append_mix(video):
@@ -367,31 +366,6 @@ def yt_play_api(req):
             play_video(items[n])
         else:
             queue_videos(items[n:], youtube.resume_position(items[n]["id"]))
-    return {"ok": True}
-
-
-@api.post("/youtube/watch")
-def yt_watch(req):
-    """The dashboard shows the video (parked): pause the sound here and say where it was."""
-    v = current_video()
-    if not v:
-        return {"error": "no YouTube video is playing"}
-    pos = player.get("time-pos") or 0
-    player.set_("pause", True)
-    Ctx.watching = True
-    return {"id": v["id"], "pos": pos, "title": v["title"]}
-
-
-@api.post("/youtube/unwatch")
-def yt_unwatch(req):
-    """The video closed (or the car moved): carry on with the sound from where the picture got to."""
-    if Ctx.watching:
-        Ctx.watching = False
-        try:
-            player.seek(float(req.body.get("pos") or 0))
-        except (player.PlayerError, ValueError):
-            pass
-        player.set_("pause", False)
     return {"ok": True}
 
 
@@ -1072,7 +1046,7 @@ def state(req):
         v = current_video()
         if v:
             playing["youtube"] = {"id": v["id"], "thumb": v["thumb"], "pos": player.get("time-pos"),
-                                  "duration": player.get("duration"), "watching": Ctx.watching}
+                                  "duration": player.get("duration")}
     except player.PlayerError:
         playing = {"playing": False, "title": None}
     return {"history": list(history), "music": playing, "jellyfin_ready": jf.ready(),

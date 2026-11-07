@@ -582,7 +582,7 @@
   </div>
 </div>
 
-<div id="watch"><div class="bar"><span class="grow" id="watchTitle"></span><button onclick="closeWatch()">Close video</button></div><div id="ytFrame"><div id="ytPlayer"></div></div></div>
+<div id="watch"><div class="bar"><span class="grow" id="watchTitle"></span><button onclick="playPause()" aria-label="Play or pause"><svg style="width:20px;height:20px;vertical-align:-4px"><use class="playIcon" href="#i-play"/></svg></button><button onclick="closeWatch()">Close video</button></div><div id="ytFrame"><div id="ytPlayer"></div></div></div>
 
 <div id="heard"><span class="orb"></span><span id="heardText">Listening…</span></div>
 
@@ -1087,7 +1087,7 @@ async function runSearch() {
 }
 
 // YouTube: lists, playing, and watching when parked.
-let ytHitsList = [], ytItems = [], ytNow = null, moving = false, ytPlayer = null, watchingId = null, noEmbedPos = 0;
+let ytHitsList = [], ytItems = [], ytNow = null, moving = false, ytPlayer = null, watchingId = null;
 const cap = t => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
 const dur = s => s == null ? "" : s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0") : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 function videoRow(v, onclick) {
@@ -1122,11 +1122,12 @@ async function ytSearch(q) {
 }
 function renderYtNow() {
   $("nowYt").style.display = ytNow ? "flex" : "none";
-  if (!ytNow) return;
+  if (!ytNow) { closeWatch(); return; }
   if ($("ytThumb").getAttribute("src") !== ytNow.thumb) $("ytThumb").src = ytNow.thumb;
   $("watchBtn").disabled = moving;
   if (moving || !$("watchHelp").textContent.startsWith("This one")) $("watchHelp").textContent = moving ? "Video shows when the car is parked." : "";
   if (moving && watchingId) closeWatch();
+  syncWatch();
 }
 function loadYtApi() {
   return new Promise(ok => {
@@ -1135,30 +1136,43 @@ function loadYtApi() {
     const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc);
   });
 }
+// The car keeps playing the sound; the video plays muted here and follows the car's position,
+// so the audio never moves to whatever device the dashboard is open on.
 async function watchVideo() {
   if (moving || !ytNow) return;
-  let w;
-  try { w = await (await post("/api/youtube/watch", {})).json(); } catch (e) { return; }
-  if (!w || w.error) return;
-  watchingId = w.id; noEmbedPos = w.pos; $("watchTitle").textContent = w.title; $("watch").classList.add("on");
+  watchingId = ytNow.id; $("watchTitle").textContent = (document.querySelector('[data-v="title"]') || {}).textContent || "";
+  $("watch").classList.add("on");
   await loadYtApi();
-  if (ytPlayer) { ytPlayer.loadVideoById({videoId: w.id, startSeconds: Math.floor(w.pos)}); return; }
-  ytPlayer = new YT.Player("ytPlayer", {videoId: w.id, host: "https://www.youtube-nocookie.com",
-    playerVars: {autoplay: 1, start: Math.floor(w.pos), playsinline: 1, rel: 0}, events: {onReady: e => e.target.playVideo(), onError: noEmbed}});
+  const start = Math.floor(ytNow.pos || 0);
+  if (ytPlayer) { ytPlayer.loadVideoById({videoId: watchingId, startSeconds: start}); ytPlayer.mute(); return; }
+  ytPlayer = new YT.Player("ytPlayer", {videoId: watchingId, host: "https://www.youtube-nocookie.com",
+    playerVars: {autoplay: 1, mute: 1, start, playsinline: 1, rel: 0, controls: 0, disablekb: 1},
+    events: {onReady: e => { e.target.mute(); e.target.playVideo(); }, onError: noEmbed}});
 }
-// 101 and 150: the owner doesn't allow it outside YouTube (common for official music). Back to the sound.
+// Every second (from tick): same video, same place, playing or paused like the car.
+function syncWatch() {
+  if (!watchingId || !ytPlayer || !ytPlayer.getPlayerState) return;
+  if (!ytNow) return closeWatch();
+  if (ytNow.id !== watchingId) {
+    watchingId = ytNow.id; $("watchTitle").textContent = (document.querySelector('[data-v="title"]') || {}).textContent || "";
+    ytPlayer.loadVideoById({videoId: watchingId, startSeconds: Math.floor(ytNow.pos || 0)}); ytPlayer.mute(); return;
+  }
+  if (!ytPlayer.isMuted()) ytPlayer.mute();
+  const st = ytPlayer.getPlayerState();
+  if (!playing && st === 1) ytPlayer.pauseVideo();
+  if (playing && (st === 2 || st === 5 || st === -1)) ytPlayer.playVideo();
+  if (ytNow.pos != null && st !== 3 && Math.abs(ytPlayer.getCurrentTime() - ytNow.pos) > 1.5) ytPlayer.seekTo(ytNow.pos, true);
+}
+// 101 and 150: the owner doesn't allow it outside YouTube (common for official music).
 function noEmbed(e) {
   if (![100, 101, 150].includes(e.data)) return;
   watchingId = null; $("watch").classList.remove("on");
   $("watchHelp").textContent = "This one can't be shown outside YouTube. It keeps playing as sound.";
-  post("/api/youtube/unwatch", {pos: noEmbedPos}).catch(() => {});
 }
-async function closeWatch() {
+function closeWatch() {
   if (!watchingId) return;
-  let pos = 0;
-  try { pos = ytPlayer.getCurrentTime(); ytPlayer.pauseVideo(); } catch (e) {}
+  try { ytPlayer.pauseVideo(); } catch (e) {}
   watchingId = null; $("watch").classList.remove("on");
-  try { await post("/api/youtube/unwatch", {pos}); } catch (e) {}
 }
 async function playHit(i) { await post("/api/music/play", {id: musicResults[i].id, type: musicResults[i].type}).catch(() => {}); location.hash = "music"; tick(); }
 

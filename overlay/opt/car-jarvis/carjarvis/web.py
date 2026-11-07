@@ -214,16 +214,6 @@ def youtube_play(req):
     return try_json(local_url("BRAIN_PORT", "/youtube/play"), req.body, timeout=30) or {"error": "the assistant service isn't running"}
 
 
-@api.post("/api/youtube/watch")
-def youtube_watch(req):
-    return try_json(local_url("BRAIN_PORT", "/youtube/watch"), {}, timeout=10) or {"error": "the assistant service isn't running"}
-
-
-@api.post("/api/youtube/unwatch")
-def youtube_unwatch(req):
-    return try_json(local_url("BRAIN_PORT", "/youtube/unwatch"), req.body, timeout=10) or {"error": "the assistant service isn't running"}
-
-
 @api.post("/api/music/play")
 def music_play(req):
     out = try_json(local_url("BRAIN_PORT", "/music/play"), req.body, timeout=15)
