@@ -237,6 +237,12 @@
   .you { align-self:flex-end; background:rgb(var(--ink) / .14); border-bottom-right-radius:5px; }
   .him { align-self:flex-start; border:1px solid var(--line); border-bottom-left-radius:5px; }
   .composer { display:flex; gap:10px; }
+  #cmdList { display:none; flex:1; min-height:0; overflow:auto; }
+  #jarvis.cmds #chat { display:none; } #jarvis.cmds #cmdList { display:block; }
+  .cmdGroup { margin-bottom:16px; }
+  .cmdGroup .label { margin-bottom:8px; }
+  .cmdGroup .says { display:flex; flex-wrap:wrap; gap:8px; }
+  .cmdGroup .says button { min-height:40px; min-width:0; padding:0 14px; border-radius:999px; font-size:14px; font-weight:500; }
   .composer input { flex:1; min-width:0; font:inherit; font-size:17px; color:var(--text); background:rgb(var(--ink) / 0.06); border:1px solid var(--line); border-radius:16px; padding:0 16px; min-height:56px; outline:none; }
   .composer input:focus { border-color:var(--accent); }
   .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
@@ -641,9 +647,11 @@
       </section>
 
       <section class="screen" id="jarvis">
-        <div class="card" style="display:flex; flex-direction:column"><div id="chat" style="flex:1; min-height:0"></div></div>
+        <div class="card" style="display:flex; flex-direction:column"><div id="chat" style="flex:1; min-height:0"></div>
+          <div id="cmdList"></div></div>
         <div>
           <div class="chips">
+            <button id="cmdBtn" onclick="toggleCommands()">What can I say?</button>
             <button onclick="ask('how is the car doing')">How's the car?</button>
             <button onclick="ask('what time is it')">What time is it?</button>
             <button onclick="ask('what do you remember')">What do you remember?</button>
@@ -842,6 +850,17 @@ async function tick() {
 
   playing = !!(s.music && s.music.playing);
   put("title", s.music && s.music.title ? esc(s.music.title) : "Nothing playing");
+  // An update to this page on the Pi: reload, so phones left open don't keep running the old one.
+  if (s.page) { if (pageVersion && s.page !== pageVersion) return location.reload(); pageVersion = s.page; }
+  // "Hey Jarvis, open YouTube": the screen Jarvis was asked to show, once, on every dashboard that's open.
+  if (s.screen && s.screen.time > shownScreenAt) {
+    if (shownScreenAt && Date.now() / 1000 - s.screen.time < 15) {
+      location.hash = s.screen.name;
+      if (s.screen.watch) setTimeout(() => { if (!moving && ytNow) watchVideo(); }, 300);
+    }
+    shownScreenAt = s.screen.time;
+  }
+  if (!shownScreenAt) shownScreenAt = 1;
   ytNow = s.music && s.music.youtube || null;
   $("ytNone").style.display = ytNow ? "none" : "";
   moving = (kmh != null && kmh > 3) || ((nav.gps && nav.gps.fix && nav.gps.fix.speed) || 0) > 1.5;
@@ -1217,7 +1236,7 @@ async function runSearch() {
 }
 
 // YouTube: lists, playing, and watching when parked.
-let ytHitsList = [], ytItems = [], ytNow = null, moving = false, ytPlayer = null, watchingId = null;
+let ytHitsList = [], ytItems = [], ytNow = null, moving = false, ytPlayer = null, watchingId = null, shownScreenAt = 0, pageVersion = 0;
 const cap = t => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
 const dur = s => s == null ? "" : s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0") : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 function videoRow(v, onclick) {
@@ -1345,6 +1364,19 @@ async function ask(text) {
   tick(); slow();
 }
 $("cmd").addEventListener("keydown", e => { if (e.key === "Enter") ask(e.target.value); });
+
+// "What can I say?": everything Jarvis understands, by topic. A tap puts the phrase in the box to edit or send.
+async function toggleCommands() {
+  const on = $("jarvis").classList.toggle("cmds");
+  $("cmdBtn").textContent = on ? "Back to the conversation" : "What can I say?";
+  if (!on || $("cmdList").childElementCount) return;
+  let r = {groups: []};
+  try { r = await (await fetch("/api/commands", {cache: "no-store"})).json(); } catch (e) {}
+  $("cmdList").innerHTML = (r.groups || []).map(g => `<div class="cmdGroup"><div class="label">${esc(g.name)}</div><div class="says">` +
+    g.say.map(t => `<button onclick="useCommand(this)">${esc(t)}</button>`).join("") + "</div></div>").join("")
+    + '<div class="muted" style="padding:4px 2px 12px">Start with “Hey Jarvis”. Anything else is a question for the AI.</div>';
+}
+function useCommand(b) { const t = b.textContent.split(",")[0].trim(); $("cmd").value = t; $("cmd").focus(); }
 
 async function readCodes() {
   const btn = $("codesBtn"); btn.disabled = true; $("codes").textContent = "Reading…";

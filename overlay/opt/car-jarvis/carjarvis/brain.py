@@ -25,7 +25,8 @@ import urllib.parse
 from collections import deque
 
 from . import llm, memory, player, system, youtube
-from .common import RUN_DIR, Api, get_logger, http_json, local_url, online, setting, speak, try_json
+from .common import (RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, online, read_json, setting, speak, try_json,
+                     version, write_json_atomic)
 from .jellyfin import Jellyfin
 
 log = get_logger("brain")
@@ -46,6 +47,7 @@ class Ctx:
     forget_pending = 0        # when "forget everything" was asked; needs a spoken confirmation
     suggestion = None         # (time, place) offered in the greeting; "yes" goes there
     do_speak = True           # the command being handled will be answered aloud
+    screen = None             # {"name", "time"}: a screen the dashboard should show ("open YouTube")
     yt_items = {}             # stream URL -> YouTube entry, for what's queued
 
 
@@ -167,6 +169,265 @@ def accept_suggestion(m, text):
     if "error" in out:
         return out["error"][:1].upper() + out["error"][1:] + "."
     return f"Heading to {place['name']}. {out['distance']}, about {out['duration']}."
+
+
+# ---------------------------------------------------------------- screens
+SCREENS = {"youtube": "youtube", "music": "music", "navigation": "nav", "the map": "nav", "map": "nav", "maps": "nav",
+           "settings": "system", "search": "search", "drive": "drive", "the car": "drive", "home": "home", "jarvis": "jarvis"}
+
+
+@intent(r"^(?:open|show|show me|go to|switch to|bring up|launch|start)(?: the)? (youtube|music|navigation|the map|maps?|settings|search|drive|the car|home|jarvis)(?: screen| page| app)?$")
+def open_screen(m, text):
+    name = SCREENS[m.group(1)]
+    Ctx.screen = {"name": name, "time": time.time()}
+    if name == "youtube":
+        return "Here's YouTube. Say play, then what you'd like to hear." if not current_video() else "Here's YouTube."
+    return "Here you go."
+
+
+# ---------------------------------------------------------------- settings, services, Bluetooth, help
+PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
+THEMES = {"graphite": "graphite", "midnight": "midnight", "canyon": "canyon", "daylight": "daylight",
+          "dark": "graphite", "black": "graphite", "blue": "midnight", "night": "midnight", "warm": "canyon",
+          "orange": "canyon", "light": "daylight", "bright": "daylight", "day": "daylight"}
+
+
+def set_pref(key, value):
+    """The dashboard's settings (Settings screen); open dashboards pick a change up within seconds."""
+    prefs = read_json(PREFS_FILE, {}) or {}
+    prefs[key] = value
+    write_json_atomic(PREFS_FILE, prefs)
+
+
+@intent(r"^(?:switch|change|set|go)(?: the)?(?: theme| look| colou?rs?)? to(?: the)? (\w+)(?: theme| mode| look)?$",
+        r"^(?:use|try)(?: the)? (\w+) (?:theme|mode|look)$", r"^(\w+) (?:theme|mode)$")
+def set_theme(m, text):
+    theme = THEMES.get(m.group(1))
+    if not theme:
+        return None
+    set_pref("theme", theme)
+    return f"Switched to {theme.title()}."
+
+
+@intent(r"^(?:show|put|use) (?:the )?(map|live map|artwork|art|picture) on (?:the )?home(?: screen)?$")
+def set_home(m, text):
+    set_pref("home", "map" if "map" in m.group(1) else "art")
+    return "Done."
+
+
+@intent(r"^(?:use|switch to|set) (?:a |the )?(12|24|twelve|twenty four)[ -]hour (?:clock|time)$")
+def set_clock(m, text):
+    set_pref("clock", "24" if m.group(1) in ("24", "twenty four") else "12")
+    return "Done."
+
+
+@intent(r"^turn (on|off) (?:the )?internet (?:for |on )?(?:the )?maps?$", r"^(?:use|only use) (offline) maps$")
+def set_online_maps(m, text):
+    on = m.group(1) == "on"
+    set_pref("online", "on" if on else "off")
+    return "Maps can use the internet again." if on else "Maps and search will stay on the Pi."
+
+
+@intent(r"^turn (on|off) (?:the |your |my )?(?:morning )?greeting$")
+def set_greeting(m, text):
+    set_pref("greeting", m.group(1))
+    return "I'll greet you when the car starts." if m.group(1) == "on" else "No more greetings."
+
+
+@intent(r"^(stop|start) remembering(?: our)?(?: conversations?| trips| things)?$")
+def set_memory(m, text):
+    on = m.group(1) == "start"
+    set_pref("memory", "on" if on else "off")
+    return ("I'll remember our conversations and trips again." if on else
+            "I'll stop keeping our conversations and trips. Things you ask me to remember are still kept.")
+
+
+@intent(r"^what version(?: are you| is this| of jarvis| is jarvis| do you have)?$", r"^(?:which|what) version are you(?: on| running)?$")
+def tell_version(m, text):
+    v = version()
+    if not v["version"]:
+        return "I don't know my version."
+    return f"I'm Car Jarvis version {v['version']}."
+
+
+# Services by the names people use for them.
+SERVICE_WORDS = [
+    (r"music player|player|music|songs?", "jarvis-player"), (r"navigation|maps?|gps|directions", "jarvis-nav"),
+    (r"speech recognition|recognition|understanding", "jarvis-stt"), (r"voice|speech|talking|speaking", "jarvis-tts"),
+    (r"wake word|listening|listener|microphone|mic", "jarvis-listen"), (r"car data|obd|car connection|car", "jarvis-obd"),
+    (r"bluetooth", "jarvis-bluetooth"), (r"sound|audio|output|speakers?|headphones", "jarvis-output"),
+    (r"dashboard|status page|web|screen", "jarvis-web"), (r"wi-?fi|network|internet|hotspot", "jarvis-network"),
+    (r"jellyfin|music library|library", "jellyfin"), (r"local ai|ai|ollama|language model", "ollama"),
+]
+
+
+def service_for(words):
+    for pattern, unit in SERVICE_WORDS:
+        if re.fullmatch(rf"(?:the )?(?:{pattern})(?: service)?", words):
+            return unit
+    return None
+
+
+def restart_unit(unit, delay=0.0):
+    def go():
+        time.sleep(delay)
+        subprocess.run(["sudo", "-n", "systemctl", "restart", unit], capture_output=True, timeout=90)
+    threading.Thread(target=go, daemon=True).start()
+
+
+@intent(r"^(?:restart|replay|start over)(?: the| this)? (?:song|track|video)$", r"^start (?:the |this )?(?:song|track|video) (?:again|over)$")
+def restart_track(m, text):
+    try:
+        player.seek(0)
+        player.set_("pause", False)
+    except player.PlayerError:
+        return "Nothing is playing."
+    return ""
+
+
+@intent(r"^(?:restart|reboot|reset|fix) (?:yourself|jarvis|the assistant|everything|all(?: the)? services)$")
+def restart_all(m, text):
+    for i, unit in enumerate(u for u in system.SERVICES if u.startswith("jarvis-") and u != "jarvis-brain"):
+        restart_unit(unit, 2 + i * 0.5)
+    restart_unit("jarvis-brain", 12)
+    return "Restarting all my services. Give me about twenty seconds."
+
+
+@intent(r"^(?:restart|reset|fix) (?:the )?(.+?)$")
+def restart_service(m, text):
+    unit = service_for(m.group(1))
+    if not unit:
+        return None
+    restart_unit(unit, 3 if unit in ("jarvis-tts", "jarvis-output", "jarvis-listen") else 0)
+    return f"Restarting the {system.FRIENDLY.get(unit, unit)}."
+
+
+@intent(r"^(?:is|are) (?:the )?(.+?) (?:running|working|up|on)$")
+def service_running(m, text):
+    unit = service_for(m.group(1))
+    if not unit:
+        return None
+    state = next((s["active"] for s in system.services() if s["name"] == unit), "unknown")
+    name = system.FRIENDLY.get(unit, unit)
+    return f"The {name} is running." if state == "active" else f"The {name} isn't running ({state}). Say restart the {name}."
+
+
+@intent(r"^(?:what(?:'s| is) (?:not working|broken|down|wrong with you)|which services are (?:down|not running|broken)|are all (?:your )?services (?:running|working))$")
+def services_down(m, text):
+    down = [system.FRIENDLY.get(s["name"], s["name"]) for s in system.services()
+            if s["active"] != "active" and s["enabled"] == "enabled"]
+    return "Everything is running." if not down else "Not running: " + ", ".join(down) + "."
+
+
+def bt_saved():
+    try:
+        mac = open(os.path.join(STATE_DIR, "bt_device")).read().strip().upper()
+    except OSError:
+        mac = setting("BT_DEVICE").strip().upper()
+    return mac if re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", mac) else ""
+
+
+def bt_is_connected(mac):
+    return bool(mac) and "Connected: yes" in system.run("bluetoothctl", "info", mac, timeout=5)
+
+
+@intent(r"^(?:connect|reconnect|pair)(?: to)?(?: the| my)? (?:car|car stereo|car radio|stereo|radio|bluetooth)(?: stereo| speaker)?$")
+def bt_connect(m, text):
+    mac = bt_saved()
+    if not mac:
+        return "No car stereo is set up yet. Pair it once from the status page, under Bluetooth."
+    if bt_is_connected(mac):
+        return "It's already connected."
+    system.run("bluetoothctl", "power", "on", timeout=5)
+    system.run("bluetoothctl", "--timeout", "15", "connect", mac, timeout=25)
+    try_json(local_url("OUTPUT_PORT", "/reselect"), {})
+    return "Connected to the car stereo." if bt_is_connected(mac) else "I couldn't connect. Is the stereo on and in Bluetooth mode?"
+
+
+@intent(r"^disconnect(?: from)?(?: the| my)? (?:car|car stereo|car radio|stereo|radio|bluetooth)$")
+def bt_disconnect(m, text):
+    mac = bt_saved()
+    if mac:
+        system.run("bluetoothctl", "disconnect", mac, timeout=10)
+        try_json(local_url("OUTPUT_PORT", "/reselect"), {})
+    return "Disconnected."
+
+
+@intent(r"^(?:is|are)(?: the| my)? (?:bluetooth|car stereo|stereo|car radio|radio) connected$",
+        r"^where(?:'s| is) (?:the )?(?:sound|audio|music) (?:coming from|going|playing)$", r"^what(?:'s| is) (?:the )?sound (?:playing )?(?:on|through)$")
+def sound_where(m, text):
+    st = try_json(local_url("OUTPUT_PORT", "/state"), timeout=3) or {}
+    out = st.get("output") or "nowhere"
+    return f"Sound is going to {out.replace('USB: ', 'the USB device ')}."
+
+
+@intent(r"^sign (?:me )?in(?:to| to) youtube$", r"^log (?:me )?in(?:to| to) youtube$")
+def yt_sign_in(m, text):
+    try:
+        youtube.request_signin("signin")
+    except OSError:
+        return "I couldn't reach the Pi's desktop to open the sign-in."
+    Ctx.screen = {"name": "system", "time": time.time()}
+    if not youtube.account()["desktop"]:
+        return "The Pi's desktop isn't running, so there's nowhere to show the sign-in."
+    return "Google's sign-in is open on the Pi's screen. Sign in there, then close the browser."
+
+
+@intent(r"^sign (?:me )?out of youtube$", r"^log (?:me )?out of youtube$")
+def yt_sign_out(m, text):
+    youtube.request_signin("signout")
+    return "Signed out of YouTube."
+
+
+@intent(r"^(?:show|watch|play)(?: me)? the video$", r"^(?:show|watch) (?:it|this)(?: on the screen)?$", r"^show (?:the |this )?video$")
+def yt_watch(m, text):
+    if not current_video():
+        return "No YouTube video is playing."
+    Ctx.screen = {"name": "youtube", "time": time.time(), "watch": True}
+    return "On the dashboard, when the car is parked."
+
+
+# What Jarvis can do, for "help" and the dashboard's list.
+COMMANDS = [
+    ("Music", ["Play Bob Marley", "Play the album Legend", "Shuffle my music", "Pause, resume, next, previous",
+               "What's playing", "Restart the song", "Volume up, set volume to 50, mute", "Refresh the music library"]),
+    ("YouTube", ["Play lofi hip hop on YouTube", "Play the latest from MKBHD", "Play the Huberman Lab podcast",
+                 "Play a mix of Bob Marley", "Play my subscriptions, my watch later, my liked videos",
+                 "Play YouTube playlist road trip", "Resume my podcast", "Show the video", "Sign in to YouTube"]),
+    ("Navigation", ["Navigate to Independence Hall", "Take me home", "How far is it", "Stop navigation",
+                    "Remember this place as the gym", "Where do I usually go"]),
+    ("The car", ["How's the car", "What's my coolant temperature", "How much gas is left", "What's my speed",
+                 "Check engine codes", "Clear the codes", "How was this trip", "Battery voltage"]),
+    ("Remembering", ["My name is Kojo", "Remember that my oil change is due in March", "Remember to buy milk",
+                     "What do you remember", "Forget about the oil change", "Where were we"]),
+    ("Screens and settings", ["Open YouTube, open music, show me the map, open settings",
+                              "Switch to the midnight theme", "Show the map on home", "Use 24-hour clock",
+                              "Turn off internet for maps", "Turn off the greeting", "Stop remembering conversations"]),
+    ("Time and weather", ["What time is it", "What's the date", "Set a timer for 5 minutes", "How much time is left",
+                          "What's the weather"]),
+    ("Car Jarvis itself", ["System status", "What's not working", "Is navigation running", "Restart the music player",
+                           "Restart yourself", "Connect to the car stereo", "Disconnect Bluetooth", "Where is the sound going",
+                           "What version are you", "Network status", "Shut down in 10 minutes", "Reboot"]),
+]
+HELP_TOPICS = {"music": "Music", "songs": "Music", "youtube": "YouTube", "videos": "YouTube", "navigation": "Navigation",
+               "maps": "Navigation", "directions": "Navigation", "the car": "The car", "car": "The car",
+               "memory": "Remembering", "remembering": "Remembering", "screens": "Screens and settings",
+               "settings": "Screens and settings", "time": "Time and weather", "timers": "Time and weather",
+               "weather": "Time and weather", "system": "Car Jarvis itself", "services": "Car Jarvis itself", "yourself": "Car Jarvis itself"}
+
+
+@intent(r"^(?:help|what can (?:you do|i say)|what can i ask)(?: (?:me )?(?:with|about|for))? (.+)$")
+def help_topic(m, text):
+    group = HELP_TOPICS.get(re.sub(r"^(?:the |my )", "", m.group(1)).strip()) or HELP_TOPICS.get(m.group(1))
+    if not group:
+        return None
+    examples = dict(COMMANDS)[group]
+    return f"For {group.lower()}, you can say: " + "; ".join(examples[:6]) + "."
+
+
+@api.get("/commands")
+def commands_api(req):
+    return {"groups": [{"name": n, "say": say} for n, say in COMMANDS]}
 
 
 # ---------------------------------------------------------------- YouTube
@@ -570,7 +831,8 @@ def clock_caveat():
     return "" if system.clock_synced() else " My clock hasn't been synced since I started, so it may be off."
 
 
-@intent(r"what(?:'s| is) the time", r"^what time is it", r"^(?:the )?time$", r"^tell me the time")
+@intent(r"what(?:'s| is) the time", r"^what time is it", r"^(?:the )?time$", r"^tell me the time",
+        r"^(?:what|was|whats|what's)\b(?:(?!timer| left).)*\btime\b(?: is it| now)?$")
 def tell_time(m, text):
     now = datetime.datetime.now()
     return f"It's {now.strftime('%I:%M %p').lstrip('0')}." + clock_caveat()
@@ -699,9 +961,10 @@ def nav_start(place):
         return {"error": "navigation isn't running"}
 
 
-@intent(r"^(?:navigate|directions|drive|route me|take me|get me|bring me|go)(?: me)? to (.+)$", r"^navigate (.+)$", r"^how (?:do|can) i get to (.+)$")
+@intent(r"^(?:navigate|directions|drive|route me|take me|get me|bring me|go)(?: me)? to (.+)$", r"^navigate (.+)$", r"^how (?:do|can) i get to (.+)$",
+        r"^(?:take|drive|get|bring) me home$", r"^(?:go|head|navigate) home$")
 def navigate_to(m, text):
-    where = m.group(1).strip()
+    where = (m.group(1) if m.groups() else "home").strip()
     best = memory.place(where)
     if best:
         best = {"name": best["name"], "lat": best["lat"], "lon": best["lon"]}
@@ -870,12 +1133,21 @@ def reboot(m, text):
     return schedule_power("reboot", "Restarting")
 
 
-def schedule_power(action, verb):
+@intent(r"^(?:shut ?down|power off|turn (?:yourself )?off) in (.+?) (minute|hour)s?$")
+def shutdown_later(m, text):
+    n = words_to_number(m.group(1))
+    if not n:
+        return None
+    seconds = n * (3600 if m.group(2) == "hour" else 60)
+    return schedule_power("poweroff", "Shutting down", seconds, f"{say_number(n)} {m.group(2)}{'s' if n != 1 else ''}")
+
+
+def schedule_power(action, verb, seconds=10, when="10 seconds"):
     if Ctx.shutdown_timer:
         Ctx.shutdown_timer.cancel()
-    Ctx.shutdown_timer = threading.Timer(10, lambda: subprocess.run(["sudo", "-n", "systemctl", action]))
+    Ctx.shutdown_timer = threading.Timer(seconds, lambda: subprocess.run(["sudo", "-n", "systemctl", action]))
     Ctx.shutdown_timer.start()
-    return f"{verb} in 10 seconds. Say hey Jarvis, cancel, to stop."
+    return f"{verb} in {when}. Say hey Jarvis, cancel, to stop."
 
 
 @intent(r"^(?:cancel|never ?mind|nothing|forget it|no|stop listening)$")
@@ -923,10 +1195,8 @@ def weather(m, text):
 
 @intent(r"^(?:help|what can you do|what do you do|what can i say)")
 def help_(m, text):
-    return ("You can say: play a song, artist or album; pause; next; volume up; set volume to 50; "
-            "what's my coolant temperature; check engine codes; how much gas is left; how's my fuel economy; "
-            "what time is it; set a timer for 5 minutes; system status; what's the weather; "
-            "or ask me a question.")
+    return ("I can help with " + ", ".join(n.lower() for n, _ in COMMANDS[:-1]) + ", and myself. "
+            "Say help with, then one of those, for examples. The full list is on the dashboard's Jarvis screen.")
 
 
 # ---------------------------------------------------------------- plumbing
@@ -934,10 +1204,16 @@ FILLER = re.compile(r"^(?:(?:hey |ok |okay )?jarvis[, ]*|please |can you |could 
                     r"i want to |i'd like to |let's |go ahead and )+")
 
 
+# What speech recognition writes for words it doesn't know as one word.
+HEARD_AS = [(re.compile(r"\b(?:you ?tube|u tube|you chew|you tubes?)\b"), "youtube")]
+
+
 def normalize(text):
     t = text.lower().strip()
     t = re.sub(r"[^a-z0-9' -]+", " ", t)
     t = re.sub(r"\s+", " ", t).strip()
+    for pattern, word in HEARD_AS:
+        t = pattern.sub(word, t)
     t = FILLER.sub("", t)
     return re.sub(r" please$", "", t).strip()
 
@@ -1049,7 +1325,7 @@ def state(req):
                                   "duration": player.get("duration")}
     except player.PlayerError:
         playing = {"playing": False, "title": None}
-    return {"history": list(history), "music": playing, "jellyfin_ready": jf.ready(),
+    return {"history": list(history), "music": playing, "screen": Ctx.screen, "jellyfin_ready": jf.ready(),
             "timers": [{"label": l, "left_s": int(e - time.time())} for e, l, _ in Ctx.timers],
             "llm": {"mode": llm.mode(), "local_model": setting("LOCAL_LLM_MODEL"),
                     "cloud": bool(setting("CLOUD_LLM_API_KEY"))}}

@@ -221,6 +221,14 @@ Say "Hey Jarvis", wait for the chime (or don't, it keeps listening), then:
 | "check engine codes", "what's wrong with my car?" | reads the trouble codes and explains them in plain English |
 | "clear the check engine light", then "confirm clear codes" | clears the codes (only after you confirm) |
 | "how's my fuel economy?", "how far have I driven?", "last trip" | the current or last trip: distance, time, MPG |
+| "open YouTube", "open music", "show me the map", "open settings" | switches every open dashboard to that screen |
+| "switch to the midnight theme", "dark mode", "show the map on home", "use 24-hour clock", "turn off internet for maps", "turn off the greeting" | dashboard settings |
+| "restart the music player" (or navigation, speech, mic, car data, Bluetooth, sound, dashboard, Wi-Fi, music library, AI), "restart yourself" | restarts that service, or all of Jarvis |
+| "what's not working?", "is navigation running?" | service checks |
+| "connect to the car stereo", "disconnect Bluetooth", "where is the sound going?" | Bluetooth and sound output |
+| "sign in to YouTube", "show the video", "restart the song" | YouTube sign-in on the Pi's screen; the video on the dashboard when parked |
+| "what version are you?", "shut down in 10 minutes" | version; timed shutdown |
+| "help with YouTube" (or music, navigation, the car, settings, ...) | examples for that topic; the full list is under "What can I say?" on the dashboard's Jarvis screen |
 
 Music pauses while you talk to it and resumes afterwards.
 

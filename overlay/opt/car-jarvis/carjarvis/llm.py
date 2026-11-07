@@ -1,9 +1,10 @@
 """Open questions: a cloud LLM when online and configured, else the local Ollama model."""
+import datetime
 import json
 import re
 import urllib.request
 
-from . import memory
+from . import memory, system
 from .common import get_logger, http_json, online, setting
 
 SYSTEM = ("You are {name}, a voice assistant in a car. Your answers are spoken aloud to the driver, "
@@ -13,7 +14,12 @@ log = get_logger("llm")
 
 
 def system_prompt(extra=""):
-    return SYSTEM.format(name=setting("ASSISTANT_NAME")) + (" " + extra if extra else "")
+    # Small models make up the time and date when asked, so tell them (when the clock is right).
+    now = ""
+    if system.clock_synced():
+        t = datetime.datetime.now()
+        now = f" It is {t.strftime('%I:%M %p').lstrip('0')} on {t.strftime('%A, %B')} {t.day}, {t.year}."
+    return SYSTEM.format(name=setting("ASSISTANT_NAME")) + now + (" " + extra if extra else "")
 
 
 def conversation(question):

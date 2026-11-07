@@ -64,6 +64,15 @@ def main():
         ("play my playlist road trip on youtube", "yt_playlist"),
         ("play a mix of bob marley", "yt_mix"),
         ("resume my podcast", "yt_resume"),
+        # As speech recognition writes them (it doesn't know "YouTube" as one word):
+        ("hey jarvis play bob marley on you tube", "yt_play"),
+        ("you tube lofi hip hop", "yt_play"),
+        ("play my you tube playlist road trip", "yt_playlist"),
+        ("open you tube", "open_screen"),
+        ("show me the map", "open_screen"),
+        ("what does the time", "tell_time"),
+        ("was a time now", "tell_time"),
+        ("how much time is left on the timer", "timer_left"),
     ]
     for text, want in cases:
         r = say(text)

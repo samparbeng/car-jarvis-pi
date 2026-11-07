@@ -186,6 +186,11 @@ def forget_memory(req):
     return memory.summary()
 
 
+@api.get("/api/commands")
+def commands(req):
+    return try_json(local_url("BRAIN_PORT", "/commands"), timeout=5) or {"groups": []}
+
+
 @api.get("/api/search")
 def unified_search(req):
     """Places and music together, for the Search screen."""
@@ -240,7 +245,10 @@ def car(req):
     """Live car data and trips for the dashboard (from jarvis-obd)."""
     st = try_json(local_url("OBD_PORT", "/state"), timeout=3) or {"status": "service down", "data": {}}
     st["trips"] = (try_json(local_url("OBD_PORT", "/trips?n=5"), timeout=3) or {}).get("trips", [])
-    st["music"] = (try_json(local_url("BRAIN_PORT", "/state"), timeout=3) or {}).get("music")
+    brain = try_json(local_url("BRAIN_PORT", "/state"), timeout=3) or {}
+    st["music"], st["screen"] = brain.get("music"), brain.get("screen")
+    # When the dashboard page changes on the Pi, open dashboards reload themselves.
+    st["page"] = int(os.path.getmtime(os.path.join(APP_DIR, "web", "dash.html")))
     listen = read_json(os.path.join(RUN_DIR, "listen.json"), {})
     st["listening"] = listen.get("state") == "listening"
     st["heard"] = listen.get("partial") or listen.get("last_text")
