@@ -27,7 +27,7 @@ import threading
 import time
 import urllib.request
 
-from . import elm327, kuksa
+from . import elm327, kuksa, headlights
 from .common import STATE_DIR, Api, get_logger, local_url, online, setting, speak, try_json
 
 log = get_logger("obd")
@@ -175,6 +175,7 @@ class Car:
     def __init__(self):
         self.lock = threading.Lock()
         self.data = {}
+        self.headlights = None  # No verified Mazda decoder configured; never inferred from RPM, time or voltage.
         self.status = "starting"
         self.adapter = None
         self.supported = set()
@@ -189,7 +190,8 @@ class Car:
             return {"status": self.status, "adapter": self.adapter, "data": dict(self.data),
                     "age_s": round(time.time() - self.last_update, 1) if self.last_update else None,
                     "trip": trip_summary(self.trip) if self.trip else None, "units": units(),
-                    "kuksa": kuksa.PUBLISHER.status, "supported_pids": sorted(self.supported)}
+                    "kuksa": kuksa.PUBLISHER.status, "supported_pids": sorted(self.supported),
+                    "headlights": headlights.snapshot(self.headlights, self.status == "connected")}
 
 
 CAR = Car()

@@ -697,18 +697,12 @@
           <div class="drivePrompt" id="drivePrompt"><div class="label">Drive layout</div><div id="drivePromptText">Navigation and voice, within reach.</div><a class="linkBtn primary" href="#nav">Open navigation</a></div>
           <div class="cx5Hero" aria-label="White 2019 Mazda CX-5">
             <div class="model"><b>Mazda CX-5</b><span>2019 / SKYACTIV-G 2.5</span></div>
-            <div class="cx5VehicleStage"><img id="cx5Vehicle" src="/vendor/cx5-top-beams-v1.svg" alt="White Mazda CX-5 from above with decorative headlight beams" width="887" height="1774" decoding="async"></div>
+            <div class="cx5VehicleStage"><img id="cx5Vehicle" src="/vendor/cx5-top-off-v1.svg" alt="White Mazda CX-5 from above; no confirmed headlight signal" width="887" height="1774" decoding="async"></div>
             <div class="cx5Views" role="group" aria-label="Vehicle artwork view">
               <button type="button" data-car-view="perspective" onclick="setCx5View('perspective')" aria-pressed="false">3D view</button>
               <button type="button" data-car-view="overhead" onclick="setCx5View('overhead')" aria-pressed="true">Top view</button>
             </div>
-            <div class="cx5LightingControls">
-              <label for="cx5LightMode">Light preview</label>
-              <select id="cx5LightMode" onchange="setCx5Lighting(this.value)" aria-label="Decorative vehicle lighting preview">
-                <option value="off">Lights off</option><option value="low" selected>Low beams</option><option value="high">High beams</option><option value="left">Left indicator</option><option value="right">Right indicator</option><option value="hazards">Hazards</option>
-              </select>
-              <button class="cx5LightPreview" type="button" onclick="replayCx5Lights()" aria-label="Replay decorative headlight animation">Replay</button>
-            </div>
+            <div class="cx5LightingControls"><span id="cx5HeadlightStatus" role="status">Headlights: signal unavailable</span></div>
           </div>
           <a class="plate" id="plate" href="#drive"><svg><use href="#i-gauge"/></svg><span style="min-width:0"><span id="pVal">–</span><span id="pSub"></span></span></a>
         </div>
@@ -1128,6 +1122,7 @@ async function tick() {
   try { s = await (await fetch("/api/car", {cache: "no-store"})).json(); }
   catch (e) { s = {status: "Pi not reachable", units: imperial ? "imperial" : "metric", data: {}, age_s: null}; }
   renderObdDiagnostics(s);
+  renderObdHeadlights(s);
   imperial = s.units === "imperial";
   if (drawnFor !== imperial) drawTicks();
   const d = s.data || {};
@@ -1530,19 +1525,22 @@ function showCx5Intro(replay = false) {
 $("cx5IntroSkip").addEventListener("click", closeCx5Intro);
 $("cx5Intro").addEventListener("close", () => clearTimeout(cx5IntroTimer));
 
-let cx5View = "overhead", cx5PreviewSerial = 0, cx5Lighting = "low";
+let cx5View = "overhead", cx5Lighting = "off", cx5HeadlightState = null, cx5HeadlightTimer = null, cx5HeadlightSerial = 0;
 try { if (localStorage.getItem("cx5View") === "perspective") cx5View = "perspective"; } catch (e) {}
-function updateCx5View() {
+function updateCx5View(animate = false) {
   const image = $("cx5Vehicle"), top = cx5View === "overhead";
-  if (image.dataset.view !== cx5View) {
-    image.dataset.view = cx5View;
-    image.src = top ? cx5LightingAsset() : "/vendor/cx5-white-v1.png";
-    image.alt = top ? "White Mazda CX-5 from above with decorative headlight beams" : "White Mazda CX-5, front three-quarter view";
-    image.width = top ? 887 : 1774; image.height = top ? 1774 : 887;
-  }
+  const rising = animate && cx5HeadlightState === true && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let asset = "/vendor/cx5-white-v1.png";
+  if (top) asset = cx5HeadlightState === true ? rising ? "/vendor/cx5-top-low-v1.svg?on=" + (++cx5HeadlightSerial) : "/vendor/cx5-top-on-steady-v1.svg" : "/vendor/cx5-top-off-v1.svg";
+  // A repeated true reading or preference refresh must not restart a running animation.
+  const keepAnimation = top && cx5HeadlightState === true && !rising && image.dataset.view === cx5View && image.dataset.lightState === "on";
+  if (!keepAnimation && image.getAttribute("src") !== asset) image.src = asset;
+  image.dataset.view = cx5View; image.dataset.lightState = cx5HeadlightState === true ? "on" : "off";
+  image.alt = top ? "White Mazda CX-5 from above; headlights " + (cx5HeadlightState === true ? "confirmed on by OBD" : cx5HeadlightState === false ? "confirmed off by OBD" : "not confirmed") : "White Mazda CX-5, front three-quarter view";
+  image.width = top ? 887 : 1774; image.height = top ? 1774 : 887;
   document.querySelector(".cx5Hero").dataset.view = cx5View;
   document.querySelectorAll("[data-car-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.carView === cx5View)));
-  document.querySelector(".cx5LightingControls").hidden = !top;
+  document.querySelector(".cx5LightingControls").hidden = false;
 }
 function setCx5View(view) {
   if (!["overhead", "perspective"].includes(view)) return;
@@ -1550,17 +1548,18 @@ function setCx5View(view) {
   try { localStorage.setItem("cx5View", view); } catch (e) {}
   updateCx5View();
 }
-function cx5LightingAsset() { return "/vendor/cx5-top-" + cx5Lighting + "-v1.svg"; }
-function setCx5Lighting(mode) {
-  if (!["off", "low", "high", "left", "right", "hazards"].includes(mode)) return;
-  cx5Lighting = mode;
-  $("cx5LightMode").value = mode;
-  $("cx5Vehicle").alt = "White Mazda CX-5 overhead, " + mode + " lighting preview (decorative)";
-  replayCx5Lights();
+function renderObdHeadlights(sample) {
+  clearTimeout(cx5HeadlightTimer);
+  const h = sample?.headlights;
+  const validAge = v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 5;
+  const valid = sample?.status === "connected" && validAge(sample.age_s) && h?.source === "obd" && h.verified === true && typeof h.on === "boolean" && validAge(h.age_s);
+  const next = valid ? h.on : null, rising = next === true && cx5HeadlightState !== true;
+  cx5HeadlightState = next; cx5Lighting = next === true ? "low" : "off";
+  $("cx5HeadlightStatus").textContent = next === true ? "Headlights: OBD confirmed on" : next === false ? "Headlights: OBD confirmed off" : "Headlights: signal unavailable";
+  updateCx5View(rising);
+  if (valid) cx5HeadlightTimer = setTimeout(() => renderObdHeadlights(null), Math.max(1, (5 - Math.max(sample.age_s, h.age_s)) * 1000));
 }
-function replayCx5Lights() {
-  if (cx5View === "overhead") $("cx5Vehicle").src = cx5LightingAsset() + "?preview=" + (++cx5PreviewSerial);
-}
+document.addEventListener("visibilitychange", () => { if (document.hidden) renderObdHeadlights(null); });
 
 let drawnScene = "";
 function applyPrefs() {

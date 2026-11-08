@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1 — 2026-11-08
+
+### Fixed
+- Headlight artwork starts off and illuminates only for a fresh, strict boolean headlight-on reading marked as verified OBD data. Stale, missing, malformed or disconnected data turns the beam artwork off.
+- Removed manual lighting/replay controls. Repeated telemetry, theme changes and view changes do not replay the turn-on animation; reduced-motion mode uses steady artwork.
+- Added an independent five-second freshness watchdog and an explicit unknown headlight field in the OBD state.
+- The current reader has no verified Mazda headlight PID/CAN decoder. It therefore reports unavailable and keeps the animation off; no manufacturer-specific command or inferred headlight state was added.
+
 ## 1.6.0 — 2026-11-08
 
 ### Added
