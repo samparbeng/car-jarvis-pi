@@ -14,7 +14,7 @@ import urllib.parse
 
 import numpy as np
 
-from . import audio, llm, memory, stt, system, youtube
+from . import audio, llm, memory, stt, system, youtube, history_store
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
                      speak, try_json, version, write_json_atomic)
 
@@ -46,7 +46,7 @@ api.get("/")(page("index.html"))
 api.get("/dash")(page("dash.html"))  # the tablet dashboard
 
 
-TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
+TYPES = {".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
          ".png": "image/png", ".pmtiles": "application/octet-stream", ".woff2": "font/woff2", ".txt": "text/plain"}
 
 
@@ -148,7 +148,7 @@ def nav_stop(req):
 
 
 PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
-PREFS = {"theme": ("graphite", "midnight", "canyon", "daylight"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
+PREFS = {"layout": ("auto", "drive", "park"), "appearance": ("manual", "auto"), "homeFocus": ("vehicle", "music", "map"), "density": ("comfortable", "compact"), "history": ("on", "off"), "theme": ("graphite", "midnight", "canyon", "daylight", "glass"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
          "greeting": ("on", "off"), "memory": ("on", "off"), "ai": ("smart", "fast"),
          "voice": ("alan", "northern", "ryan", "lessac", "cori"), "pace": ("normal", "faster")}
 
@@ -282,7 +282,34 @@ def car(req):
 @api.get("/api/car/dtc")
 def car_dtc(req):
     out = try_json(local_url("OBD_PORT", "/dtc"), timeout=20)
+    if out is not None:
+        try:
+            history_store.Store(STATE_DIR).event("codes", "Fault-code scan", out)
+        except Exception:
+            log.warning("could not record fault-code history", exc_info=True)
     return out if out is not None else (503, {"error": "not connected to the car"})
+
+
+@api.get("/api/history")
+def vehicle_history(req):
+    raw = req.query.get("trip")
+    try:
+        trip_id = int(raw) if raw is not None else None
+        if trip_id is not None and trip_id < 1:
+            return 400, {"error": "invalid trip"}
+    except ValueError:
+        return 400, {"error": "invalid trip"}
+    try:
+        result = history_store.Store(STATE_DIR).overview(trip_id)
+    except KeyError:
+        return 404, {"error": "trip not found"}
+    arrival = result.get("arrival")
+    result["arrival_notes"] = []
+    if arrival:
+        words = {w for w in re.findall(r"[a-z]+", arrival["title"].lower()) if len(w) > 3}
+        result["arrival_notes"] = [f["text"] for f in memory.facts() if words.intersection(re.findall(r"[a-z]+",f["text"].lower()))][:3]
+    result["engine"] = {"name": "SKYACTIV-G 2.5 naturally aspirated", "redline_rpm": 6500}
+    return result
 
 
 @api.get("/api/status")

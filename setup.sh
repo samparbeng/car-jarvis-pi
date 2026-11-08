@@ -56,7 +56,7 @@ embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd30
 hey_jarvis_v0.1.onnx:94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb"
 
 STEPS="packages jellyfin users python whisper voices youtube models ollama kuksa app system network services llm-model jellyfin-setup selftest"  # app..services and selftest run every time
-JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jarvis-nav jarvis-power"
+JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-history jarvis-network jarvis-bluetooth jarvis-obd jarvis-nav jarvis-power"
 
 # ---------------------------------------------------------------- helpers
 c_step() { printf '\n\033[1;36m==> [%s] %s\033[0m\n' "$1" "$2"; }

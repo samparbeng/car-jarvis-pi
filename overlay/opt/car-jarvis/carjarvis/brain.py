@@ -187,7 +187,7 @@ def open_screen(m, text):
 
 # ---------------------------------------------------------------- settings, services, Bluetooth, help
 PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
-THEMES = {"graphite": "graphite", "midnight": "midnight", "canyon": "canyon", "daylight": "daylight",
+THEMES = {"glass": "glass", "mazda": "glass", "graphite": "graphite", "midnight": "midnight", "canyon": "canyon", "daylight": "daylight",
           "dark": "graphite", "black": "graphite", "blue": "midnight", "night": "midnight", "warm": "canyon",
           "orange": "canyon", "light": "daylight", "bright": "daylight", "day": "daylight"}
 

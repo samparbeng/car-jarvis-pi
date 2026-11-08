@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.parse
 
-from . import memory
+from . import memory, history_store
 from .common import STATE_DIR, Api, get_logger, http_json, online, setting, speak, write_json_atomic, read_json
 
 log = get_logger("nav")
@@ -110,6 +110,7 @@ class Gps:
         if tpv.get("mode", 0) < 2 or "lat" not in tpv:
             return
         cls.fix = {"lat": tpv["lat"], "lon": tpv["lon"], "speed": tpv.get("speed") or 0.0,
+                   "speed_valid": isinstance(tpv.get("speed"), (int, float)),
                    "track": tpv.get("track"), "time": time.time()}
         cls.last = cls.fix
         if time.time() - cls.saved_at > 60:
@@ -393,6 +394,10 @@ class Trip:
             cls.remaining_m = max(0.0, total - cls.cumulative[best])
             if distance_m(fix["lat"], fix["lon"], pts[-1][0], pts[-1][1]) < ARRIVED_M:
                 name = cls.dest.get("name") or "your destination"
+                try:
+                    history_store.Store(STATE_DIR).event("arrival", name, {"lat": fix["lat"], "lon": fix["lon"]})
+                except Exception:
+                    log.warning("could not record arrival", exc_info=True)
                 cls.stop()
                 speak(f"You have arrived at {name}.")
                 return

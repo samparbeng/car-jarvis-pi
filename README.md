@@ -1,8 +1,8 @@
 # Car Jarvis
 
 An offline-first voice assistant for the car, on a Raspberry Pi 5 (4 GB) with no screen, keyboard or HDMI, ever.
-Say **"Hey Jarvis"**, then a command: play music from your own Jellyfin library, change the volume, ask the time, set a timer, check the Pi's health, or ask a question.
-Everything basic works with no signal. Weather and the cloud AI are used only when there's internet.
+Say **"Hey Jarvis"**, then a command: play music from your own Jellyfin library or YouTube, navigate on offline maps, ask about the car (OBD), have it remember things, set a timer, or ask a question. A tablet or phone shows the dashboard.
+Everything basic works with no signal. Weather, YouTube, online search and the cloud AI are used only when there's internet.
 
 There are two ways to install it. Both end with the same Pi, where every service starts at boot with nobody logged in.
 
@@ -21,14 +21,15 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [Bluetooth to the car stereo](#bluetooth-to-the-car-stereo)
 - [In the car](#in-the-car): OBD car data, tablet dashboard, car audio, power, remote start
 - [Navigation and search](#navigation-and-search): offline maps, routes, USB GPS
-- [Dashboard themes and settings](#dashboard-themes-and-settings)
+- [Dashboard themes and settings](#dashboard-themes-and-settings): themes, CX-5 Glass, Drive and Park layouts, trip history
 - [YouTube](#youtube): search, channels, podcasts, your subscriptions; video only when parked
 - [Hearing, answers and voice](#hearing-answers-and-voice): Whisper, follow-ups, Claude, voices
 - [Car smarts](#car-smarts): service reminders, where you parked, gas and places nearby
 - [Jarvis remembers](#jarvis-remembers): your name, notes, places, usual trips, a greeting
+- [Voice and connection diagnostics](#voice-and-connection-diagnostics)
 - [Second SD card: Automotive Grade Linux](#second-sd-card-automotive-grade-linux)
 - [Changing settings later](#changing-settings-later)
-- [Versions](#versions): which release the Pi runs
+- [Versions and updates](#versions-and-updates): which release the Pi runs, safe updates and rollback
 - [Headless checklist](#headless-checklist)
 - [Troubleshooting](#troubleshooting)
 - [How it works and why these models](#how-it-works-and-why-these-models)
@@ -157,14 +158,18 @@ Rough times on a Pi 5 with ordinary home broadband (mostly download time):
 | packages | audio, Bluetooth, player, Python tools from apt | 2–5 min |
 | jellyfin | Jellyfin server from Jellyfin's apt repository | 2–4 min |
 | python | voice libraries (onnxruntime, Vosk, Piper), hash-checked | 1–3 min |
+| whisper | Whisper tiny.en speech model, ~80 MB | under 1 min |
+| voices | four more Jarvis voices, ~360 MB | 1–3 min |
+| youtube | yt-dlp and Deno in their own venv | about 1 min |
 | models | wake word, speech recognition and voice models, ~110 MB | under 1 min |
 | ollama | Ollama runtime (downloads 1.5 GB, keeps ~60 MB) | 3–10 min |
+| kuksa | KUKSA databroker (only with `KUKSA=on`) | under 1 min |
 | app, system, network, services | Car Jarvis files, hostname, hotspot, systemd | under 1 min |
-| llm-model | the local AI model, ~1 GB | 2–10 min |
+| llm-model | the local AI model (`LOCAL_LLM_MODEL`: qwen2.5:3b in the example config, ~2 GB; 1.5b is ~1 GB) | 2–10 min |
 | jellyfin-setup | Jellyfin account, Music library, API key | about 1 min |
 | selftest | service check, speaker and mic test | about 30 s |
 
-Total: usually 15–35 minutes. Set `LLM=off` in the config to skip the two AI downloads (about 2.5 GB). Other options: `sudo bash setup.sh --redo models` repeats a step, `--no-test` skips the audio test, `--list` lists the steps.
+Total: usually 20–45 minutes. Set `LLM=off` in the config to skip the two AI downloads (about 3.5 GB). Other options: `sudo bash setup.sh --redo models` repeats a step, `--no-test` skips the audio test, `--list` lists the steps.
 
 At the end, setup:
 
@@ -181,7 +186,7 @@ sudo reboot
 
 #### Skipping big downloads (optional)
 
-If the Pi's internet is slow, you can download files on the PC, put them in a `downloads` folder inside `car-jarvis-pi` before the `scp`, and setup uses them instead (it still checks their checksums). File names must match: `ollama-linux-arm64.tar.zst` (Ollama v0.40.13), `vosk-model-small-en-us-0.15.zip`, `en_GB-alan-medium.onnx`, `en_GB-alan-medium.onnx.json`, and the three openWakeWord `.onnx` files. The URLs are at the top of `setup.sh`. This is rarely faster, since the files still travel over Wi-Fi.
+If the Pi's internet is slow, you can download files on the PC, put them in a `downloads` folder inside `car-jarvis-pi` before the `scp`, and setup uses them instead (it still checks their checksums). File names must match: `ollama-linux-arm64.tar.zst` (Ollama v0.40.13), `vosk-model-small-en-us-0.15.zip`, `en_GB-alan-medium.onnx`, `en_GB-alan-medium.onnx.json`, and the three openWakeWord `.onnx` files. The Whisper files and the extra voices are always downloaded. The URLs are at the top of `setup.sh`. This is rarely faster, since the files still travel over Wi-Fi.
 
 ## Test the mic and speaker
 
@@ -232,6 +237,8 @@ Say "Hey Jarvis", wait for the chime (or don't, it keeps listening), then:
 | "what version are you?", "shut down in 10 minutes" | version; timed shutdown |
 | "help with YouTube" (or music, navigation, the car, settings, ...) | examples for that topic; the full list is under "What can I say?" on the dashboard's Jarvis screen |
 
+More commands are in their own sections: [navigation](#navigation-and-search) ("navigate to …", "how far"), [YouTube](#youtube) ("play … on YouTube"), [car smarts](#car-smarts) ("when is my next oil change", "find the nearest gas station") and [memory](#jarvis-remembers) ("remember that …", "remember this place as the gym").
+
 Music pauses while you talk to it and resumes afterwards.
 
 ## Addresses
@@ -246,7 +253,7 @@ On home Wi-Fi use `car-jarvis.local` (or the Pi's IP). On the Pi's own hotspot u
 | Media network share (if `SAMBA_PASSWORD` is set) | `\\car-jarvis.local\Media` |
 | Car hotspot | Wi-Fi `HOTSPOT_SSID`, then `http://192.168.4.1/` |
 
-Internal only (127.0.0.1): assistant 8091, speech 8092, audio output 8093, Ollama 11434.
+Internal only (127.0.0.1): assistant 8091, voice (text-to-speech) 8092, audio output 8093, car data 8094, navigation 8095, YouTube audio relay 8097, Ollama 11434.
 
 ## Adding music
 
@@ -383,9 +390,35 @@ Everything stays on the Pi, in `/var/lib/car-jarvis/memory.db`.
 
 Settings on the dashboard turn the greeting and remembering conversations off, list everything it remembers, and forget any of it.
 
+## Voice and connection diagnostics
+
+Open **Settings → Voice & connections**, or the matching button on the Jarvis screen. The panel shows the configured Pi microphone, input level, listener status, last wake detection and recognized words, reply output and volume, and Wi-Fi, OBD, car-audio and GPS states. It refreshes with the existing dashboard status polls. Missing and stale listener status are shown explicitly; a quiet input alone does not mean the microphone has failed.
+
+**Record 4s + playback** captures the Pi microphone, transcribes the sample and plays it through the selected Pi output. **Test speaker** plays the existing chime and spoken test. Neither test runs just from opening the page. **Set reply volume 40%** restores a moderate audible level and unmutes output using the existing volume API.
+
+Expand **Reconnect & restart** for targeted wake-listener, speech-recognition, OBD, car-audio or navigation restarts. Restarting car audio retries the saved stereo; it does not pair a new device. Success means the restart request completed; check the connection status afterwards. Buttons stay disabled during a request, and errors are displayed in the panel. The full status-page link remains available for pairing, logs and advanced troubleshooting.
+
 ## Dashboard themes and settings
 
-The gear icon on `/dash` opens Settings: four themes (Graphite, Midnight, Canyon, Daylight), Home background (artwork or live map), 12- or 24-hour clock, Internet for maps, and volume. They're saved on the Pi, so every screen showing the dashboard matches.
+The gear icon on `/dash` opens Settings: five themes (Graphite, Midnight, Canyon, Daylight, CX-5 Glass), Home background (artwork or live map), 12- or 24-hour clock, Internet for maps, volume, Voice, Answers (Smarter or Faster local AI, Claude key), YouTube account, What Jarvis remembers, Make it yours (below), Voice & connections, and the Version. They're saved on the Pi, so every screen showing the dashboard matches (a few view choices, noted below, are kept per browser).
+
+CX-5 Glass adds a white 2019 Mazda CX-5 render, smoked glass cards, cyan lighting and red accents. Select it in Settings or say "Hey Jarvis, switch to the glass theme" ("Mazda theme" also works). It uses the existing OBD readings and hides the vehicle art while the home map is shown. The light sweep and listening waveform respect reduced-motion preferences; the car image itself is static. Designed for a 2560 × 1600 Pixel Tablet in landscape. The theme also includes a skippable 1.8-second Mazda startup intro once per browser tab session, a Preview Mazda intro button in Settings, and a vehicle image in the theme picker. Automatic intro playback is skipped for reduced-motion users. The decorative Mazda emblem is AI-rendered, not an official logo file.
+
+The CX-5 Glass vehicle card defaults to the overhead view with forward headlight beams. Use the view buttons to return to the original angle; this choice is saved per browser. Preview headlights replays a decorative fade-on animation and does not indicate the actual car headlight state. SVG assets are served locally and work offline.
+
+CX-5 Glass gauges: Home includes the speed/RPM dial; Drive adds a speed marker plus coolant, voltage and fuel arcs. Existing warning thresholds and unit settings remain in use. Gauges clear expired or unreachable readings, including battery voltage. The overhead Light preview selector offers off, low beam, high beam, left/right indicator and hazards; these are decorative manual previews, not OBD lighting telemetry. Reduced-motion users see steady lighting.
+
+In CX-5 Glass, the Drive screen now offers Speed and RPM focus buttons. The selected focus also appears on Home and is saved per browser. RPM focus has a 0–7,000 RPM visual scale with the SKYACTIV-G 2.5 non-turbo redline marked at 6,500 RPM and keeps speed as a secondary reading. No-data states clear both dial modes.
+
+Engine profile: 2019 SKYACTIV-G 2.5 naturally aspirated. Mazda lists a 6,500 RPM redline in its [2019 CX-5 specification deck, page 9](https://news.mazdausa.com/download/2019-Mazda-CX-5-Press-Kit-Spec-Deck.pdf). Both RPM arcs mark that zone, and RPM readouts change color at or above it. The visual scale remains 0–7,000 RPM; this scale endpoint is not the redline. No boost gauge is included.
+
+### Drive and Park layouts, Make it yours, trip history
+
+Settings → Make it yours sets automatic/Drive/Park layout, vehicle/music/map emphasis, card spacing, following the tablet's light/dark appearance, and local history capture. Current microphone, volume, voice, memory and other settings are preserved. Auto uses fresh OBD or valid GPS speed, waits ten seconds at zero speed before the full layout, and labels missing speed as unknown. After driving, lost speed data keeps the Drive layout. A manual full layout does not mean the transmission is in Park. Movement overrides a requested Park layout. Video requires fresh stationary data; unknown speed does not unlock it.
+
+Drive → Trips & health opens completed OBD trip totals, recorded GPS route traces with a position scrubber, coolant/voltage/RPM trends, fault scans, service records and navigation arrivals. Trips from before 1.5 keep their totals but have no GPS trace. Fuel and economy are airflow-based estimates. Missing samples are shown as missing, never as zero. When you arrive somewhere, a summary appears after stationary data is confirmed, with matching explicit saved notes where available.
+
+`jarvis-history` quietly samples fresh, connected OBD data every ten seconds while the engine runs. It keeps `vehicle-history.db` on the Pi: up to 90 days and 100,000 samples plus 5,000 events. Pause capture in Settings; existing history remains available. It does not automatically scan or clear trouble codes, record microphone audio, speak, or notify anyone. Standard supported PID/readout information appears in Settings; Mazda-specific doors, TPMS, gear and lighting states still require real hardware verification.
 
 ## Second SD card: Automotive Grade Linux
 
@@ -422,13 +455,21 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 - Changed mic or speaker: set `MIC_DEVICE` / `USB_SPEAKER` back to `auto` in `/etc/car-jarvis/jarvis.conf` (or to part of the name shown by `arecord -l` / `aplay -l`) and run `jarvis restart`.
 - Another Wi-Fi network: `sudo nmcli device wifi connect "Name" password "secret"` (saved for good).
 
-## Versions
+## Versions and updates
 
-Each release has a number in `overlay/opt/car-jarvis/VERSION` and a matching git tag (`v1.0.0`, ...). Every commit is pushed to GitHub, so any change can be looked at or undone.
+Each release has a number in `overlay/opt/car-jarvis/VERSION` and a matching git tag (`v1.0.0`, ...). Releases are committed and pushed to GitHub, so any change can be looked at or undone.
 
 - **On the Pi:** Settings on the dashboard shows the release and the commit it was installed from (`/opt/car-jarvis/VERSION` and `BUILD`). "With changes not yet committed" means it was installed from a PC with edits that aren't in git.
 - **A new release:** raise the number in `VERSION` (1.0.0 to 1.1.0 for new features, 1.0.1 for fixes), commit, then `git tag v1.1.0` and `git push --tags`.
-- **Going back:** `git checkout v1.0.0`, run `update-pi.ps1`, then `git checkout main` to return.
+- **Going back:** `.\update-pi.ps1 -Rollback` restores the code the Pi ran before (see below). For an older release: `git checkout v1.4.0`, run `.\update-pi.ps1`, then `git checkout main` to return.
+
+### Updating the Pi safely
+
+From 1.5, `.\update-pi.ps1` does a code-only update with syntax validation, a Pi-side snapshot, targeted service restarts and health checks. Failed health checks restore the previous code automatically. `.\update-pi.ps1 -CheckOnly` uploads and validates without installing. `.\update-pi.ps1 -Rollback` restores the latest code snapshot; `-Release <name>` chooses one. Current microphone settings, live configuration, models, Python environment and live databases stay in place during code rollback.
+
+On the Pi, `sudo jarvis-release list` lists snapshots; `sudo jarvis-release snapshot` creates a recovery snapshot. The last three release snapshots live under `/var/backups/car-jarvis/releases`, protected for root access. They include code and private recovery copies of configuration/JSON/SQLite state; these copies may contain older history than the live history retention window. Code rollback does not automatically restore those data copies. `-FullInstall` retains the previous full installer for dependency or service-definition changes; code-only updates do not install new packages or systemd units. The first install of 1.5 (with `-FullInstall`) adds the new history unit and updater helper.
+
+The updater and recorder were tested with isolated fixture databases and failure injection. Hardware-dependent vehicle data, GPS reception, automatic in-car transitions and manufacturer-specific signals still need a real-car test.
 
 ## Headless checklist
 
@@ -513,17 +554,21 @@ Each part is a systemd service, enabled at boot, running as the `jarvis` system 
 | `jarvis-network` | Joins saved Wi-Fi; starts the `jarvis-hotspot` access point (192.168.4.1) when none is in range; while nobody uses the hotspot, retries Wi-Fi every `HOTSPOT_RETRY_MINUTES` |
 | `jarvis-audio-setup` | Finds the USB mic and writes `/etc/asound.conf` at boot and whenever a sound card is plugged in |
 | `jarvis-listen` | Reads the mic all the time and spots the wake word, then streams your command to speech recognition |
-| `jarvis-stt` | Speech-to-text (Vosk) |
-| `jarvis-brain` | The assistant: matches commands, runs them, writes the reply; falls back to the AI for questions |
-| `jarvis-tts` | Text-to-speech (Piper) |
-| `jarvis-player` | Music player (mpv) streaming from Jellyfin |
+| `jarvis-stt` | Speech-to-text: Vosk while you talk, then Whisper on the whole command |
+| `jarvis-brain` | The assistant: matches commands, runs them, writes the reply; falls back to the AI for questions. Also memory, car smarts and the YouTube audio relay |
+| `jarvis-tts` | Text-to-speech (Piper, five voices), starting after the first sentence |
+| `jarvis-player` | Music player (mpv) streaming from Jellyfin or YouTube |
 | `jarvis-output` | Mixes all sound and sends it to the USB speaker / adapter or the Bluetooth car stereo, with the master volume |
 | `jarvis-bluetooth` | Keeps the car stereo connected |
-| `jarvis-web` | Status and test page on port 80 |
+| `jarvis-web` | Status page and the `/dash` dashboard on port 80 |
 | `jarvis-jellyfin-setup` | One-time Jellyfin account, library and API key (skips itself afterwards) |
 | `jarvis-ready` | At each boot, once everything is up: writes `/var/log/car-jarvis-boot.log` and says "ready" through the speaker |
 | `jarvis-bootdiag` | From early in each boot: writes `car-jarvis-status.txt` to the SD card's boot partition, readable on any PC |
 | `jarvis-obd` | Car data from the Bluetooth OBD adapter: live values, trouble codes, warnings, trip and MPG logging, the remote-start notification |
+| `jarvis-nav` | Offline maps, place search and routing (Valhalla), USB GPS |
+| `jarvis-history` | Samples car data every 10 s while the engine runs, for Trips & health |
+| `jarvis-ytdlp-update.timer` | Updates yt-dlp weekly |
+| `kuksa-databroker` | Car data as VSS signals (only with `KUKSA=on`) |
 | `jarvis-power` | Shuts the Pi down when the car's ACC line goes off (if `ACC_SENSE_GPIO` is set) |
 | `lightdm`, `wayvnc` | Desktop with automatic login; VNC server on port 5900 |
 | `jellyfin`, `ollama`, `bluealsa`, `avahi-daemon`, `ssh` | Music server, local AI, Bluetooth audio, `.local` names, SSH |
@@ -537,14 +582,14 @@ Memory on a 4 GB Pi (approximate, with Jellyfin idle):
 | Part | Model | RAM | Why this one |
 |---|---|---|---|
 | Wake word | openWakeWord **"hey jarvis" v0.1** (three small ONNX models, ~3 MB) | ~60 MB | Trained specifically for "hey jarvis", so few false triggers; uses a few percent of one core. It runs directly with onnxruntime because the `openwakeword` package pulls in scipy and scikit-learn (~100 MB) needed only for training. |
-| Speech-to-text | **Vosk small en-US 0.15** (40 MB) | ~300 MB | Streams in real time with its own end-of-sentence detection, so replies start as soon as you stop talking. Whisper (even `base.en`) would be more accurate on free speech but needs ~1–3 s extra per command and more RAM. Song names that Vosk mishears are fuzzy-matched against your library. |
+| Speech-to-text | **Vosk small en-US 0.15** (40 MB) + **Whisper tiny.en** (faster-whisper, int8, ~80 MB) | ~300 MB + ~150 MB | Vosk streams in real time and notices when you stop; Whisper then transcribes the whole command (about a second) far more accurately. Whichever version is a real command wins. Song names that are still misheard are fuzzy-matched against your library. |
 | Assistant | rule-based commands in Python | ~40 MB | Instant, predictable and fully offline for everything a car needs. |
-| Open questions, offline | **Qwen2.5 1.5B** via Ollama (~1 GB, Q4) | ~1.2 GB while loaded, freed after 30 min idle | Small enough to sit beside Jellyfin on 4 GB and answer in a few seconds (~6–8 words/s on a Pi 5); answers are spoken sentence by sentence as they're generated. `qwen2.5:0.5b` is faster but simpler. Ollama is capped at 2.2 GB. |
-| Open questions, online | Claude Haiku (or any OpenAI-compatible API) | none | Better answers when there's signal, if you add an API key. |
-| Text-to-speech | Piper **en_GB "Alan" medium** (63 MB) | ~150 MB | Natural British male voice (fitting for "Jarvis"); much faster than real time on a Pi 5. |
+| Open questions, offline | **Qwen2.5 3B** (Smarter, ~2 GB, Q4) or **1.5B** (Faster, ~1 GB) via Ollama | ~1.2–2.2 GB while loaded, freed after 30 min idle | Fits beside Jellyfin on 4 GB and answers in a few seconds; answers are spoken sentence by sentence as they're generated. Settings → Answers picks one (only installed models can be used). Ollama is capped at 2.2 GB. |
+| Open questions, online | Claude Haiku (`CLOUD_LLM_MODEL`, or any OpenAI-compatible API) | none | Better answers when there's signal, once you add an API key in Settings → Answers. |
+| Text-to-speech | Piper **en_GB "Alan" medium** (63 MB) by default, plus Northern English, Ryan, Lessac and Cori | ~150 MB | Alan is a natural British male voice (fitting for "Jarvis"); all are much faster than real time on a Pi 5. |
 | Music | Jellyfin + mpv | ~300 MB + 50 MB | |
 
-The desktop adds roughly 400–600 MB. Peak use is roughly 3 GB with the local AI loaded, leaving room for Jellyfin and the system (plus Raspberry Pi OS's compressed swap).
+The desktop adds roughly 400–600 MB. Peak use is roughly 3–3.5 GB with the 3B model loaded, leaving room for Jellyfin and the system (plus Raspberry Pi OS's compressed swap).
 
 ### Files
 
@@ -555,13 +600,16 @@ The desktop adds roughly 400–600 MB. Peak use is roughly 3 GB with the local A
 | `car-jarvis.conf.example` → `car-jarvis.conf` | `/etc/car-jarvis/jarvis.conf` (without the setup-only passwords) |
 | `requirements.txt` | Python packages, pinned with hashes, in `/opt/car-jarvis/venv` |
 | `overlay/opt/car-jarvis/carjarvis/` | the assistant's Python code |
-| `overlay/opt/car-jarvis/web/index.html` | the status page |
+| `overlay/opt/car-jarvis/web/index.html`, `dash.html` | the status page and the dashboard (`vendor/` holds its font and artwork) |
 | `overlay/etc/systemd/system/` | service definitions |
-| `overlay/usr/local/sbin/` | network, Bluetooth, audio and Jellyfin helper scripts |
-| `overlay/usr/local/bin/jarvis` | the `jarvis` command |
+| `overlay/usr/local/sbin/` | network, Bluetooth, audio, Jellyfin, yt-dlp and release (`jarvis-release`) helper scripts |
+| `overlay/usr/local/bin/jarvis`, `jarvis-youtube-signin` | the `jarvis` command; the YouTube sign-in browser |
+| `update-pi.ps1` | updates the Pi's code from the PC (with snapshot and rollback) |
+| `nav/`, `install-nav-data.ps1` | builds and installs the offline map data |
+| `agl/`, `build-agl.ps1` | the Automotive Grade Linux card |
 | `test/` | laptop tests (below) |
 
-Models live in `/opt/car-jarvis/models`, state (volume, paired car, Jellyfin API key) in `/var/lib/car-jarvis`.
+Models live in `/opt/car-jarvis/models`, state (volume, paired car, Jellyfin API key, dashboard settings, memory, trips, history, YouTube sign-in) in `/var/lib/car-jarvis`.
 
 ## What has and hasn't been tested
 
@@ -570,8 +618,9 @@ Tested on a Windows laptop in Docker, without a Pi:
 - **A full image build** with a dummy settings file (Lite edition): `.\build.ps1` finished in 20 minutes (with downloads already cached) and produced a 5.6 GB image. `setup.sh` ran every step inside the image under ARM emulation. The builder's own check then found all services enabled, the Python voice libraries loading, the wake-word model running, and Ollama listing the `qwen2.5:1.5b` model.
 - **A separate read-only inspection of that image file** (55 checks, all passed): the file system is clean; the first-boot state is untouched (the file system grows to fill the card, and each Pi makes its own SSH keys); the login user, SSH key, hostname, time zone, locale, Wi-Fi country, saved Wi-Fi (with special characters in the password) and hotspot are set; the setup wizard and cloud-init are off; every service is enabled at boot; the live config holds no passwords; models, Jellyfin and Ollama (CPU libraries only) are in place; no build leftovers.
 - **The desktop edition built with your real settings**: 16 minutes, 9.2 GB. A read-only inspection of that image passed every check: it boots to the desktop with automatic login as your user, has a 1920×1080 virtual screen, the VNC server is enabled, the Wi-Fi radio is switched on, your Wi-Fi networks and the hotspot are saved, the status report and persistent logs are on, the desktop's sound server is off, and everything from the Lite checks above still holds. Raspberry Pi's setup-wizard account is removed by its own service at first boot.
-- **Car side** (`test/test_car.py`, also run by `run-tests.sh`, 28 checks, all pass): the ELM327 parsing (single- and multi-frame trouble codes, non-CAN cars, supported-PID maps), MPG maths, and the whole path from a simulated car through `jarvis-obd` to the assistant's spoken answers, clearing codes with confirmation, trip logging and the dashboard API. The Bluetooth connection to a real adapter, real Mazda data, the car's hands-free mic, ACC shutdown and the ESP32 bridge haven't been tested with hardware.
+- **Car side** (`test/test_car.py`, also run by `run-tests.sh`, 31 checks, all pass): the ELM327 parsing (single- and multi-frame trouble codes, non-CAN cars, supported-PID maps), MPG maths, and the whole path from a simulated car through `jarvis-obd` to the assistant's spoken answers, clearing codes with confirmation, trip logging and the dashboard API. The Bluetooth connection to a real adapter, real Mazda data, the car's hands-free mic, ACC shutdown and the ESP32 bridge haven't been tested with hardware.
 - `bash test/run-tests.sh` runs the real voice pipeline with the real models in a Python 3.13 container: Piper speaks "Hey Jarvis… what time is it?", that audio is fed in as a fake microphone, and it goes through wake word → speech-to-text → assistant → spoken reply. It also checks that the wake word ignores other sentences, the command routing for 20 phrases, volume control, and the status page's API (status, command, mic test). All 32 checks pass.
+- **Commands, memory, YouTube and the dashboard** (run with plain Python on the PC: `test/test_commands.py`, `test_memory.py`, `test_youtube.py`, `test_experience.py`, `test_web_experience.py`): every phrase on the dashboard's "What can I say?" list reaches a command, plus themes, services, Bluetooth, the two speech recognizers, car smarts, memory, YouTube parsing, layouts, history and the updater's rollback. All pass for 1.5.0.
 - Every pinned download URL was fetched and its checksum matched. All shell scripts pass shellcheck.
 
 Only testable on the Pi with real hardware:
@@ -582,4 +631,5 @@ Only testable on the Pi with real hardware:
 - The fallback hotspot and the Wi-Fi retry.
 - Speed and memory on the Pi 5 (the numbers above are estimates), and the local AI's answer time.
 - Playing music through Jellyfin.
+- Since 1.4: Whisper, follow-ups and the new voices with a real voice in the car; mileage, parking spots, nearby search and Drive/Park switching with the real OBD adapter and GPS.
 - The SSH route (`setup.sh` on a live Pi): its install steps are the ones that ran in the image build, but the live-only parts (starting services, the audio self-test) haven't run on a Pi.

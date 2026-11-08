@@ -434,7 +434,171 @@
     nav a.on::before { left:50%; top:auto; bottom:4px; width:18px; height:3px; margin:0 0 0 -9px; }
     body::after { display:none; }
   }
+
+  /* CX-5 Glass: isolated to the selected theme; existing telemetry and controls stay shared. */
+  :root[data-theme="glass"] {
+    --bg:#050c13; --card:#10222f; --card2:#142b39; --ink:239 249 255;
+    --text:#eff9ff; --muted:#a4bbc9; --soft:#c8dce7; --accent:#91eaff;
+    --on-accent:#06121b; --amb:104 218 245; --ok:#88dfbb; --warn:#ffd080; --bad:#ff7185;
+    --line:#86dff52b; --edge:#86dff533; --edgeTop:#c6f5ff42;
+    --glass:linear-gradient(145deg,#30556766,#0a1726b3); --radius:26px;
+  }
+  :root[data-theme="glass"] .card,
+  :root[data-theme="glass"] .hmusic,
+  :root[data-theme="glass"] nav { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  :root[data-theme="glass"] nav a.on { color:#fff; background:linear-gradient(145deg,#a92e4666,#411d3044); }
+  :root[data-theme="glass"] nav a.on::before { background:#ff4264; }
+  :root[data-theme="glass"] .speedArc { filter:drop-shadow(0 0 3px #91eaff55); }
+  :root[data-theme="glass"] .rpmArc { stroke:#ff6884; }
+  :root[data-theme="glass"] .tick.major { stroke:#c0f1ff; }
+  :root[data-theme="glass"] button:focus-visible,
+  :root[data-theme="glass"] a:focus-visible { outline:2px solid #91eaff; outline-offset:4px; }
+  .cx5Hero, .cx5Wave { display:none; }
+  :root[data-theme="glass"] .cx5Hero { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:0; flex:1; position:relative; overflow:hidden; }
+  .cx5Hero .model { align-self:flex-start; padding:16px 20px 0; z-index:1; }
+  .cx5Hero .model b { display:block; font-size:clamp(20px,2.6vw,38px); font-weight:450; letter-spacing:-.03em; }
+  .cx5Hero .model span { display:block; margin-top:8px; color:var(--muted); font-size:12px; letter-spacing:.16em; }
+  .cx5Hero img { display:block; width:100%; max-height:70%; object-fit:contain; position:relative; z-index:1; filter:drop-shadow(0 20px 12px #0008); }
+  .cx5Hero::before { content:""; position:absolute; width:90%; height:25%; left:5%; bottom:12%; background:radial-gradient(ellipse,#77deff24,transparent 70%); }
+  .cx5Hero::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(110deg,transparent 35%,#8fefff0d 50%,transparent 65%); transform:translateX(-110%); animation:cx5Sweep 10s linear infinite; }
+  :root[data-theme="glass"] .cx5Wave { display:flex; height:36px; gap:5px; align-items:center; margin-bottom:16px; }
+  .cx5Wave i { display:block; height:var(--h); width:3px; border-radius:3px; background:var(--accent); opacity:.35; }
+  :root[data-theme="glass"] body.listening .cx5Wave i { opacity:1; animation:cx5Listen 1s var(--delay) ease-in-out infinite; }
+  :root[data-theme="glass"] .bigOrb { border-color:var(--accent); }
+  :root[data-theme="glass"] body.listening .bigOrb { background:var(--accent); }
+  @keyframes cx5Sweep { to { transform:translateX(110%); } }
+  @keyframes cx5Listen { 50% { transform:scaleY(.25); } }
+  @media(min-width:861px) {
+    :root[data-theme="glass"] #home { grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr); gap:16px; padding:14px 18px 16px; grid-template-rows:minmax(0,1fr) auto; }
+    :root[data-theme="glass"] .hleft,
+    :root[data-theme="glass"] .hjarvis,
+    :root[data-theme="glass"] .hcenter { border:1px solid var(--edge); border-radius:26px; background:var(--glass),#0b1925d9; box-shadow:inset 0 1px 0 var(--edgeTop),0 18px 35px #0004; }
+    :root[data-theme="glass"] .hleft { padding:clamp(16px,2vw,30px); gap:clamp(18px,4vh,44px); justify-content:space-evenly; }
+    :root[data-theme="glass"] .hspeed { font-size:clamp(76px,10vw,160px); font-weight:250; }
+    :root[data-theme="glass"] .hcenter { flex-direction:column; align-items:center; padding:12px; }
+    :root[data-theme="glass"] .hcenter .plate { width:100%; flex:none; }
+    :root[data-theme="glass"] .hjarvis { padding:24px; justify-content:center; }
+    :root[data-theme="glass"] .hbar { border:1px solid var(--edge); border-radius:22px; padding:8px 20px; }
+    :root[data-theme="glass"] body.homeMap .hcenter { background:#081622aa; justify-content:flex-start; align-self:start; }
+  }
+  :root[data-theme="glass"] body.homeMap .cx5Hero { display:none; }
+  @media(max-width:860px) {
+    :root[data-theme="glass"] .cx5Hero { display:none; }
+    :root[data-theme="glass"] .cx5Wave { margin-bottom:6px; height:24px; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .cx5Hero::after, .cx5Wave i { animation:none!important; }
+    :root[data-theme="glass"] .orb { animation:none!important; }
+  }
+
+
+  /* Mazda startup artwork and motion; no simulated vehicle readings. */
+  #cx5Intro { border:1px solid #8fefff40; border-radius:30px; width:min(850px,90vw); max-height:90dvh; padding:clamp(20px,4vw,56px); color:#eff9ff; background:radial-gradient(ellipse at 50% 40%,#14364a,#060f19 75%); text-align:center; overflow:hidden; box-shadow:0 30px 100px #0009; }
+  #cx5Intro::backdrop { background:#03080ee8; }
+  #cx5Intro[open] .introArt { animation:cx5Reveal 1.6s ease-out both; }
+  .introArt { position:relative; }
+  .introArt img { display:block; width:min(320px,48vw); height:auto; margin:0 auto 12px; }
+  .introArt b { display:block; font-size:clamp(24px,4vw,48px); letter-spacing:.28em; font-weight:450; padding-left:.28em; }
+  .introArt p { color:#b0c6d4; font-size:13px; letter-spacing:.18em; margin:18px 0 28px; }
+  .introLine { width:180px; height:2px; margin:0 auto 24px; background:linear-gradient(90deg,transparent,#ff4264,transparent); }
+  #cx5Intro button { min-width:160px; }
+  .introControl { display:none; margin-top:16px; }
+  :root[data-theme="glass"] .introControl { display:inline-grid; }
+  .themePreview { display:block; position:relative; }
+  .themePreview img { position:absolute; inset:15% 8%; width:84%; height:70%; object-fit:contain; }
+  :root[data-theme="glass"] #carPill[data-link="live"] { border-color:#88dfbb66; }
+  :root[data-theme="glass"] #carPill[data-link="searching"] { border-color:#ffd08066; color:#ffd080; }
+  :root[data-theme="glass"] #carPill[data-link="offline"] { border-style:dashed; }
+  @keyframes cx5Reveal { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
+  @media(prefers-reduced-motion:reduce) { #cx5Intro[open] .introArt { animation:none; } }
+  @media(max-height:500px) { .introArt img { width:130px; margin:0 auto 4px; } .introArt p { margin:10px 0; } .introLine { margin-bottom:12px; } }
+
+
+  .cx5VehicleStage { display:grid; place-items:center; flex:1; width:100%; min-height:0; overflow:hidden; position:relative; z-index:1; }
+  .cx5Hero .cx5VehicleStage img { width:100%; height:100%; max-height:100%; min-height:0; object-fit:contain; filter:none; }
+  .cx5Hero .model { flex:none; }
+  .cx5Views { display:flex; gap:8px; justify-content:center; flex:none; position:relative; z-index:2; margin:8px 0; }
+  .cx5Views button { min-height:48px; min-width:86px; padding:0 12px; font-size:13px; border-radius:14px; }
+  .cx5Views button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); background:#8fefff12; }
+  .cx5LightPreview { position:relative; z-index:2; flex:none; min-height:44px; font-size:12px; color:var(--muted); border:0; box-shadow:none; background:transparent; padding:0 14px; margin-bottom:6px; }
+  .cx5LightPreview[hidden] { display:none; }
+  :root[data-theme="glass"] .cx5Hero[data-view="overhead"]::after { animation:none; background:none; }
+
+
+  .cx5LightingControls { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; z-index:2; flex:none; padding:0 8px 10px; }
+  .cx5LightingControls[hidden] { display:none; }
+  .cx5LightingControls label { font-size:11px; color:var(--muted); }
+  #cx5LightMode { min-height:44px; max-width:160px; color:var(--text); background:var(--card); border:1px solid var(--edge); border-radius:12px; padding:0 10px; font:inherit; font-size:12px; }
+  .cx5LightingControls .cx5LightPreview { margin:0; padding:0 10px; }
+
+
+  .cx5HomeDial, .cx5MiniGauge { display:none; }
+  :root[data-theme="glass"] .cx5HomeDial { display:block; width:100%; min-height:0; height:clamp(170px,33vh,320px); flex:none; }
+  :root[data-theme="glass"] .hleft { gap:12px; }
+  :root[data-theme="glass"] .hspeedRow .hspeed,
+  :root[data-theme="glass"] .hspeedRow .hunit { display:none; }
+  :root[data-theme="glass"] .hspeedRow { justify-content:center; }
+  :root[data-theme="glass"] .cx5MiniGauge { display:block; width:100%; height:clamp(44px,10vh,90px); flex:1; min-height:36px; margin:4px 0; overflow:visible; }
+  .cx5MiniGauge path { fill:none; stroke-width:5; stroke-linecap:round; }
+  .cx5MiniGauge .miniTrack { stroke:#91eaff17; }
+  .cx5MiniGauge .miniFill { stroke:var(--accent); transition:stroke-dasharray .4s ease-out; }
+  .cx5MiniGauge text { font:7px system-ui; fill:var(--muted); }
+  :root[data-theme="glass"] #drive .grid .bar { display:none; }
+  .speedNeedle { display:none; }
+  :root[data-theme="glass"] .speedNeedle { display:block; transition:transform .4s ease-out; }
+  @media(max-height:600px) and (min-width:861px) { :root[data-theme="glass"] .cx5HomeDial { height:28vh; } }
+  @media(max-width:860px) { :root[data-theme="glass"] .cx5HomeDial { height:180px; } }
+  @media(prefers-reduced-motion:reduce) { .speedNeedle, .miniFill, .fill { transition:none!important; } }
+
+
+  .tachSlot, .gaugeModes { display:none; }
+  .dialPresentation, .dialPresentation .dialSlot, .cx5HomeDial .dialSlot { height:100%; min-height:0; }
+  :root[data-theme="glass"] #drive .dialCard { grid-template-rows:auto minmax(0,1fr) auto; }
+  :root[data-theme="glass"] .gaugeModes { display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
+  .gaugeModes button { min-height:44px; min-width:88px; padding:0 14px; font-size:13px; }
+  .gaugeModes button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
+  :root[data-theme="glass"][data-gauge-focus="rpm"] .dialPresentation .dialSlot,
+  :root[data-theme="glass"][data-gauge-focus="rpm"] .cx5HomeDial .dialSlot { display:none; }
+  :root[data-theme="glass"][data-gauge-focus="rpm"] .tachSlot { display:block; height:100%; min-height:0; }
+  .tachNeedle { transition:transform .4s ease-out; }
+  @media(prefers-reduced-motion:reduce) { .tachNeedle { transition:none; } }
+
+
+  .gaugeRedlineNote { color:var(--muted); font-size:11px; align-self:center; padding:0 8px; }
+  .gaugeModes { flex-wrap:wrap; }
+  .rpmRedZone { display:none; opacity:.65; }
+  :root[data-theme="glass"] .rpmRedZone { display:block; }
+  :root[data-theme="glass"] .dial [data-v="rpm"].bad,
+  :root[data-theme="glass"] .dial [data-v="tachRpm"].bad { fill:var(--bad)!important; }
+
+
+  .diagHeading { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .diagHeading .help { color:var(--muted); font-size:13px; margin-top:6px; }
+  .diagGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .diagTile { min-width:0; padding:16px; border:1px solid var(--edge); border-radius:18px; background:rgb(var(--ink) / .025); }
+  .diagValue { font-size:clamp(16px,1.7vw,23px); font-weight:500; margin:12px 0 6px; overflow-wrap:anywhere; }
+  .diagTile .help { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+  .diagDetail { display:flex; flex-direction:column; gap:3px; margin-top:10px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+  .diagDetail span { color:var(--text); }
+  .diagDetail b { font-size:11px; font-weight:500; color:var(--muted); }
+  .diagMeter { height:7px; background:rgb(var(--ink) / .08); border-radius:8px; overflow:hidden; margin:16px 0 7px; }
+  .diagMeter span { display:block; height:100%; width:0; background:var(--accent); border-radius:8px; transition:width .2s; }
+  .diagMeta { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:11px; color:var(--muted); margin-top:8px; }
+  .diagMeta a { color:var(--accent); padding:5px 0; }
+  .diagHint { margin:16px 0 12px; font-size:14px; color:var(--soft); }
+  .diagActions { display:flex; gap:8px; flex-wrap:wrap; }
+  .diagActions button { min-height:48px; min-width:0; padding:0 14px; font-size:13px; }
+  .diagRecovery { margin-top:14px; border-top:1px solid var(--edge); padding-top:8px; }
+  .diagRecovery summary { cursor:pointer; min-height:44px; padding:12px 0; font-size:13px; color:var(--accent); }
+  .diagResult { margin-top:12px; font-size:13px; white-space:pre-line; overflow-wrap:anywhere; }
+  .diagResult:empty { margin-top:0; }
+  #diagPi { box-shadow:none; }
+  @media(max-width:1100px) { .diagGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:520px) { .diagGrid { grid-template-columns:minmax(0,1fr); } .diagActions button { flex:1 1 170px; } }
+  @media(prefers-reduced-motion:reduce) { .diagMeter span { transition:none; } }
+
 </style>
+<link rel="stylesheet" href="/vendor/jarvis-experience-v1.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -466,6 +630,11 @@
   <symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
 </svg>
 
+<dialog id="cx5Intro" aria-labelledby="cx5IntroTitle">
+  <div class="introArt"><img src="/vendor/mazda-chrome-v1.png" alt="" width="1536" height="1024"><b id="cx5IntroTitle">JARVIS</b><p>2019 MAZDA CX-5</p></div>
+  <div class="introLine" aria-hidden="true"></div>
+  <button id="cx5IntroSkip" type="button" autofocus>Open dashboard</button>
+</dialog>
 <div id="scene"></div>
 <div id="map"></div>
 
@@ -488,6 +657,7 @@
       <div class="headLeft"><button id="backBtn" onclick="goBack()" aria-label="Back"><svg><use href="#i-back"/></svg></button>
       <div class="when"><span id="clock">--:--</span><span id="date"></span><span id="outside"></span></div></div>
       <div class="pills">
+        <span class="pill" id="layoutPill">Auto · speed unknown</span>
         <span class="pill" id="listenPill"><span id="listenText">Say “Hey Jarvis”</span></span>
         <span class="pill" id="carPill"><i></i><span id="carText">Car: …</span></span>
       </div>
@@ -496,6 +666,7 @@
     <main style="min-height:0">
       <section class="screen" id="home">
         <div class="hleft">
+          <div class="cx5HomeDial" aria-label="Vehicle speed and engine RPM"><div class="dialSlot"></div><div class="tachSlot"></div></div>
           <div class="hspeedRow">
             <span class="hspeed" data-v="speed">–</span><span class="hunit" data-v="speedUnitL">mph</span>
             <span class="hfuel"><span class="gauge"><div id="hFuelBar"></div></span><span id="hFuel">Fuel –</span></span>
@@ -514,10 +685,27 @@
           </div>
         </div>
         <div class="hcenter">
+          <div class="drivePrompt" id="drivePrompt"><div class="label">Drive layout</div><div id="drivePromptText">Navigation and voice, within reach.</div><a class="linkBtn primary" href="#nav">Open navigation</a></div>
+          <div class="cx5Hero" aria-label="White 2019 Mazda CX-5">
+            <div class="model"><b>Mazda CX-5</b><span>2019 / SKYACTIV-G 2.5</span></div>
+            <div class="cx5VehicleStage"><img id="cx5Vehicle" src="/vendor/cx5-top-beams-v1.svg" alt="White Mazda CX-5 from above with decorative headlight beams" width="887" height="1774" decoding="async"></div>
+            <div class="cx5Views" role="group" aria-label="Vehicle artwork view">
+              <button type="button" data-car-view="perspective" onclick="setCx5View('perspective')" aria-pressed="false">3D view</button>
+              <button type="button" data-car-view="overhead" onclick="setCx5View('overhead')" aria-pressed="true">Top view</button>
+            </div>
+            <div class="cx5LightingControls">
+              <label for="cx5LightMode">Light preview</label>
+              <select id="cx5LightMode" onchange="setCx5Lighting(this.value)" aria-label="Decorative vehicle lighting preview">
+                <option value="off">Lights off</option><option value="low" selected>Low beams</option><option value="high">High beams</option><option value="left">Left indicator</option><option value="right">Right indicator</option><option value="hazards">Hazards</option>
+              </select>
+              <button class="cx5LightPreview" type="button" onclick="replayCx5Lights()" aria-label="Replay decorative headlight animation">Replay</button>
+            </div>
+          </div>
           <a class="plate" id="plate" href="#drive"><svg><use href="#i-gauge"/></svg><span style="min-width:0"><span id="pVal">–</span><span id="pSub"></span></span></a>
         </div>
         <a class="hjarvis" href="#jarvis">
           <span class="orb bigOrb"></span>
+          <span class="cx5Wave" aria-hidden="true"><i style="--h:8px;--delay:-0ms"></i><i style="--h:16px;--delay:-90ms"></i><i style="--h:24px;--delay:-180ms"></i><i style="--h:14px;--delay:-270ms"></i><i style="--h:30px;--delay:-360ms"></i><i style="--h:36px;--delay:-450ms"></i><i style="--h:22px;--delay:-540ms"></i><i style="--h:32px;--delay:-630ms"></i><i style="--h:18px;--delay:-720ms"></i><i style="--h:26px;--delay:-810ms"></i><i style="--h:12px;--delay:-900ms"></i><i style="--h:6px;--delay:-990ms"></i></span>
           <span class="hhey">Hey!</span>
           <span id="hGreet">Need any help?</span>
           <span id="lastAsked"></span>
@@ -571,7 +759,13 @@
 
       <section class="screen" id="drive">
         <div class="card dialCard">
-          <div class="dialSlot"></div>
+          <div class="gaugeModes" role="group" aria-label="Primary gauge">
+            <button type="button" data-gauge-focus="speed" onclick="setGaugeFocus('speed')" aria-pressed="true">Speed</button>
+            <button type="button" data-gauge-focus="rpm" onclick="setGaugeFocus('rpm')" aria-pressed="false">RPM</button>
+            <button type="button" onclick="location.hash='history'">Trips &amp; health</button>
+            <span class="gaugeRedlineNote">6,500 RPM redline</span>
+          </div>
+          <div class="dialPresentation"><div class="dialSlot"></div><div class="tachSlot"></div></div>
           <div class="gaugeFoot">
             <div class="mini"><div class="row"><span>Throttle</span><b id="throttle">–</b></div><div class="bar"><div id="throttleBar"></div></div></div>
             <div class="mini"><div class="row"><span>Engine load</span><b id="load">–</b></div><div class="bar"><div id="loadBar"></div></div></div>
@@ -581,16 +775,19 @@
           <div class="card">
             <div class="label"><svg><use href="#i-temp"/></svg>Coolant</div>
             <div class="val num" data-v="coolant">–</div>
+            <svg class="cx5MiniGauge" viewBox="0 0 120 72" role="img" aria-label="coolant gauge"><path class="miniTrack" d="M14 58 A46 46 0 0 1 106 58"/><path class="miniFill" id="coolantArc" pathLength="100" stroke-dasharray="0 200" d="M14 58 A46 46 0 0 1 106 58"/><text x="12" y="70" id="coolantMin">104°</text><text x="108" y="70" text-anchor="end" id="coolantMax">248°</text></svg>
             <div><div class="bar"><div id="coolantBar"></div></div><div class="sub" id="coolantSub"></div></div>
           </div>
           <div class="card">
             <div class="label"><svg><use href="#i-batt"/></svg>Battery</div>
             <div class="val num" data-v="battery">–</div>
+            <svg class="cx5MiniGauge" viewBox="0 0 120 72" role="img" aria-label="voltage gauge"><path class="miniTrack" d="M14 58 A46 46 0 0 1 106 58"/><path class="miniFill" id="voltageArc" pathLength="100" stroke-dasharray="0 200" d="M14 58 A46 46 0 0 1 106 58"/><text x="12" y="70" id="voltageMin">8 V</text><text x="108" y="70" text-anchor="end" id="voltageMax">16 V</text></svg>
             <div class="sub" id="batterySub"></div>
           </div>
           <div class="card">
             <div class="label"><svg><use href="#i-fuel"/></svg>Fuel</div>
             <div class="val num" data-v="fuel">–</div>
+            <svg class="cx5MiniGauge" viewBox="0 0 120 72" role="img" aria-label="fuel gauge"><path class="miniTrack" d="M14 58 A46 46 0 0 1 106 58"/><path class="miniFill" id="fuelArc" pathLength="100" stroke-dasharray="0 200" d="M14 58 A46 46 0 0 1 106 58"/><text x="12" y="70" id="fuelMin">E</text><text x="108" y="70" text-anchor="end" id="fuelMax">F</text></svg>
             <div><div class="bar"><div id="fuelBar"></div></div><div class="sub" id="fuelSub"></div></div>
           </div>
           <div class="card">
@@ -648,11 +845,22 @@
         </div>
       </section>
 
-      <section class="screen" id="jarvis">
+      <section class="screen" id="history" aria-label="Trips and vehicle health">
+ <div class="historyHeading"><div><div class="label">Trips &amp; vehicle health</div><h2>Your drives, in context.</h2><div id="historyStatus" class="help">Loading local history…</div></div><button type="button" onclick="JarvisExperience.refreshHistory()">Refresh</button></div>
+ <div class="historyLayout"><aside class="card"><div class="label">Recent drives</div><div id="historyTrips"></div></aside>
+ <div class="historyContent"><div class="card"><div class="label" id="historySelected">Last 24 hours</div><div id="historySummary" class="historySummary"></div><div class="help">Fuel and economy are estimates from mass airflow. Missing data stays blank.</div></div>
+ <div class="card"><div class="label">Route replay</div><div id="historyRoute"></div><label class="help" for="historyReplay">Replay position</label><input type="range" id="historyReplay" min="0" max="0" value="0" disabled><div id="historyReplayReadout" class="help"></div></div>
+ <div class="historyCharts" id="historyCharts"></div>
+ <div class="card"><div class="label">Health &amp; service timeline</div><div id="historyEvents"></div></div></div></div>
+</section>
+<aside id="arrivalCard" hidden aria-label="Arrival summary"><div class="label">You've arrived</div><h3 id="arrivalTitle"></h3><div id="arrivalSummary"></div><div id="arrivalNotes" class="help"></div><div class="ctl"><button type="button" onclick="location.hash='history'">Review trip</button><button type="button" onclick="JarvisExperience.dismissArrival()">Dismiss</button></div></aside>
+
+<section class="screen" id="jarvis">
         <div class="card" style="display:flex; flex-direction:column"><div id="chat" style="flex:1; min-height:0"></div>
           <div id="cmdList"></div></div>
         <div>
           <div class="chips">
+            <button type="button" onclick="openVoiceDiagnostics()">Voice &amp; connections</button>
             <button id="cmdBtn" onclick="toggleCommands()">What can I say?</button>
             <button onclick="ask('how is the car doing')">How's the car?</button>
             <button onclick="ask('what time is it')">What time is it?</button>
@@ -665,9 +873,49 @@
       </section>
 
       <section class="screen" id="system">
+        <div class="card span" id="voiceDiag" aria-labelledby="diagTitle">
+          <div class="diagHeading"><div><div class="label" id="diagTitle">Voice &amp; connections</div><div class="help">Tests use the microphone and speakers attached to the Pi.</div></div><span class="pill" id="diagPi">Checking Pi…</span></div>
+          <div class="diagGrid">
+            <div class="diagTile"><div class="label">Microphone</div><div class="diagValue" id="diagMicName">Checking input…</div><div class="help" id="diagMicState">Waiting for listener status</div>
+              <div class="diagMeter" id="diagMeter" role="meter" aria-label="Pi microphone input level" aria-valuemin="-80" aria-valuemax="0" aria-valuetext="Unavailable"><span id="diagMeterFill"></span></div>
+              <div class="diagMeta"><span id="diagLevel">– dBFS</span><span>Input level</span></div>
+            </div>
+            <div class="diagTile"><div class="label">Wake &amp; recognition</div><div class="diagValue" id="diagWakeState">Checking listener…</div><div class="help" id="diagWakeWord">–</div><div class="diagDetail">Last wake <span id="diagLastWake">–</span></div><div class="diagDetail">Last heard <span id="diagLastHeard">Nothing yet</span></div></div>
+            <div class="diagTile"><div class="label">Reply audio</div><div class="diagValue" id="diagVolume">–</div><div class="help" id="diagOutput">Checking output…</div><div class="diagDetail" id="diagSpeech">Checking speech service…</div></div>
+            <div class="diagTile"><div class="label">Connections</div><div class="diagDetail"><b>Wi-Fi</b><span id="diagWifi">Checking…</span></div><div class="diagDetail"><b>Car data</b><span id="diagObd">Checking…</span></div><div class="diagDetail"><b>Car audio</b><span id="diagBt">Checking…</span></div><div class="diagDetail"><b>Navigation</b><span id="diagGps">Checking…</span></div></div>
+          </div>
+          <p class="diagHint" id="diagHint" role="status">Checking the voice path…</p>
+          <div class="diagActions" role="group" aria-label="Voice tests">
+            <button type="button" data-diag-action onclick="runDiagAction('mic')">Record 4s + playback</button>
+            <button type="button" data-diag-action onclick="runDiagAction('speaker')">Test speaker</button>
+            <button type="button" data-diag-action onclick="runDiagAction('volume')">Set reply volume 40%</button>
+          </div>
+          <details class="diagRecovery"><summary>Reconnect &amp; restart</summary><div class="diagActions">
+            <button type="button" data-diag-action onclick="runDiagAction('wake')">Restart wake listener</button>
+            <button type="button" data-diag-action onclick="runDiagAction('recognition')">Restart speech recognition</button>
+            <button type="button" data-diag-action onclick="runDiagAction('obd')">Reconnect car data</button>
+            <button type="button" data-diag-action onclick="runDiagAction('bluetooth')">Reconnect car audio</button>
+            <button type="button" data-diag-action onclick="runDiagAction('navigation')">Restart navigation</button>
+          </div></details>
+          <div id="diagActionResult" class="diagResult" role="status" aria-live="polite"></div>
+          <div class="diagMeta"><span id="diagChecked">Waiting for first update</span><a href="/" target="_blank" rel="noopener">Open full status page ↗</a></div>
+        </div>
+
+<div class="card span" id="experiencePrefs"><div class="label">Make it yours</div>
+  <div class="experienceOptions">
+    <label>Dashboard layout<select data-experience="layout"><option value="auto">Automatic</option><option value="drive">Drive</option><option value="park">Park / full layout</option></select></label>
+    <label>Home emphasis<select data-experience="homeFocus"><option value="vehicle">Vehicle</option><option value="music">Music</option><option value="map">Map</option></select></label>
+    <label>Appearance<select data-experience="appearance"><option value="manual">Chosen theme</option><option value="auto">Follow device light / dark</option></select></label>
+    <label>Card spacing<select data-experience="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <label>Local vehicle history<select data-experience="history"><option value="on">Capture trips &amp; health</option><option value="off">Pause new capture</option></select></label>
+  </div><p class="help">Drive layout activates with fresh movement data. Stopped speed is not a Park-gear signal; unknown speed is labelled explicitly. History stays on this Pi for up to 90 days.</p>
+  <div id="experienceSave" role="status" class="help"></div><a class="linkBtn" href="#history">Open trips &amp; vehicle health</a>
+  <details><summary>Available vehicle readings</summary><div id="vehicleCapabilities" class="help">Connect the OBD adapter to discover supported standard readings. Mazda-specific door, TPMS and lighting data is unverified.</div></details>
+</div>
         <div class="card span">
           <div class="label">Theme</div>
           <div class="themes" id="themes"></div>
+          <button class="introControl" type="button" onclick="showCx5Intro(true)">Preview Mazda intro</button>
         </div>
         <div class="card span">
           <div class="label" style="margin-bottom:4px">Preferences</div>
@@ -739,6 +987,9 @@ function setClass(el, cls) { el.classList.remove("ok", "warn", "bad"); if (cls) 
 function bar(id, pct, color) { const b = $(id); b.style.width = Math.max(0, Math.min(100, pct || 0)) + "%"; b.style.background = color || ""; }
 let imperial = true, playing = false, volDragging = false, histKey = "";
 const SPEED_MAX = () => imperial ? 120 : 200, RPM_MAX = 7000;
+// 2019 CX-5 SKYACTIV-G 2.5 NA: Mazda specification deck, page 9.
+// https://news.mazdausa.com/download/2019-Mazda-CX-5-Press-Kit-Spec-Deck.pdf
+const RPM_REDLINE = 6500;
 const temp = c => c == null ? "–" : imperial ? Math.round(c * 9 / 5 + 32) + "°" : c + "°";
 const gb = b => (b / 2**30).toFixed(1);
 
@@ -757,7 +1008,7 @@ function show() {
   goingBack = false; lastScreen = s;
   document.body.dataset.screen = s;
   document.querySelectorAll(".screen").forEach(e => e.classList.toggle("on", e.id === s));
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.s === s));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.s === (s === "history" ? "drive" : s)));
 }
 addEventListener("hashchange", () => { show(); onScreen(); }); show();
 
@@ -769,6 +1020,7 @@ document.querySelectorAll(".dialSlot").forEach(e => { e.style.minHeight = 0; e.i
   <path class="fill speedArc" stroke="url(#gSpeed)" stroke-width="5" pathLength="100" stroke-dasharray="0 200" style="opacity:0" d="${SPEED_D}"/>
   <path class="track" stroke-width="4" d="${RPM_D}"/>
   <path class="fill rpmArc" stroke="url(#gRpm)" stroke-width="4" pathLength="100" stroke-dasharray="0 200" style="opacity:0" d="${RPM_D}"/>
+  <g class="speedNeedle" transform="rotate(135 100 100)" style="opacity:0"><path d="M179 97 190 100 179 103Z" fill="var(--accent)"/></g>
   <text x="100" y="98" text-anchor="middle" font-size="50" font-weight="200" style="fill:var(--text)" data-v="speed">–</text>
   <text x="100" y="118" text-anchor="middle" font-size="10" style="fill:var(--muted)" font-weight="600" letter-spacing="1.5" data-v="speedUnit">MPH</text>
   <text x="100" y="146" text-anchor="middle" font-size="12" style="fill:var(--text)" class="num" data-v="rpm">–</text>
@@ -776,6 +1028,44 @@ document.querySelectorAll(".dialSlot").forEach(e => { e.style.minHeight = 0; e.i
 // A zero-length dash still draws round caps, so hide the arc when there is nothing to show.
 const arc = (cls, pct) => { pct = Math.max(0, Math.min(100, pct));
   document.querySelectorAll(cls).forEach(el => { el.setAttribute("stroke-dasharray", pct.toFixed(1) + " 200"); el.style.opacity = pct > 0.5 ? 1 : 0; }); };
+
+let cx5GaugeFocus = "speed";
+function setGaugeFocus(focus) {
+  if (!["speed", "rpm"].includes(focus)) return;
+  cx5GaugeFocus = focus;
+  document.documentElement.dataset.gaugeFocus = focus;
+  document.querySelectorAll("[data-gauge-focus]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.gaugeFocus === focus)));
+  try { localStorage.setItem("cx5GaugeFocus", focus); } catch (e) {}
+}
+document.querySelectorAll(".tachSlot").forEach(e => { e.innerHTML = "<svg class=\"dial tachDial\" viewBox=\"0 0 200 178\" role=\"img\" aria-label=\"Engine RPM gauge, scale zero to seven thousand RPM\">\n<line class=\"tick major\" x1=\"34.95\" y1=\"165.05\" x2=\"31.41\" y2=\"168.59\"/><text class=\"ticklbl\" x=\"46.97\" y=\"153.03\">0</text><line class=\"tick\" x1=\"22.52\" y1=\"154.97\" x2=\"20.89\" y2=\"156.13\"/><line class=\"tick\" x1=\"14.41\" y1=\"141.22\" x2=\"12.61\" y2=\"142.09\"/><line class=\"tick\" x1=\"8.71\" y1=\"126.30\" x2=\"6.79\" y2=\"126.85\"/><line class=\"tick major\" x1=\"8.58\" y1=\"110.30\" x2=\"3.61\" y2=\"110.86\"/><text class=\"ticklbl\" x=\"25.47\" y=\"108.40\">1</text><line class=\"tick\" x1=\"5.15\" y1=\"94.67\" x2=\"3.15\" y2=\"94.56\"/><line class=\"tick\" x1=\"7.38\" y1=\"78.86\" x2=\"5.43\" y2=\"78.42\"/><line class=\"tick\" x1=\"12.23\" y1=\"63.65\" x2=\"10.38\" y2=\"62.88\"/><line class=\"tick major\" x1=\"22.10\" y1=\"51.05\" x2=\"17.87\" y2=\"48.39\"/><text class=\"ticklbl\" x=\"36.50\" y=\"60.10\">2</text><line class=\"tick\" x1=\"29.16\" y1=\"36.70\" x2=\"27.67\" y2=\"35.36\"/><line class=\"tick\" x1=\"40.77\" y1=\"25.73\" x2=\"39.52\" y2=\"24.16\"/><line class=\"tick\" x1=\"54.05\" y1=\"16.85\" x2=\"53.08\" y2=\"15.10\"/><line class=\"tick major\" x1=\"69.61\" y1=\"13.16\" x2=\"67.96\" y2=\"8.44\"/><text class=\"ticklbl\" x=\"75.23\" y=\"29.21\">3</text><line class=\"tick\" x1=\"84.09\" y1=\"6.34\" x2=\"83.75\" y2=\"4.37\"/><line class=\"tick\" x1=\"100.00\" y1=\"5.00\" x2=\"100.00\" y2=\"3.00\"/><line class=\"tick\" x1=\"115.91\" y1=\"6.34\" x2=\"116.25\" y2=\"4.37\"/><line class=\"tick major\" x1=\"130.39\" y1=\"13.16\" x2=\"132.04\" y2=\"8.44\"/><text class=\"ticklbl\" x=\"124.77\" y=\"29.21\">4</text><line class=\"tick\" x1=\"145.95\" y1=\"16.85\" x2=\"146.92\" y2=\"15.10\"/><line class=\"tick\" x1=\"159.23\" y1=\"25.73\" x2=\"160.48\" y2=\"24.16\"/><line class=\"tick\" x1=\"170.84\" y1=\"36.70\" x2=\"172.33\" y2=\"35.36\"/><line class=\"tick major\" x1=\"177.90\" y1=\"51.05\" x2=\"182.13\" y2=\"48.39\"/><text class=\"ticklbl\" x=\"163.50\" y=\"60.10\">5</text><line class=\"tick\" x1=\"187.77\" y1=\"63.65\" x2=\"189.62\" y2=\"62.88\"/><line class=\"tick\" x1=\"192.62\" y1=\"78.86\" x2=\"194.57\" y2=\"78.42\"/><line class=\"tick\" x1=\"194.85\" y1=\"94.67\" x2=\"196.85\" y2=\"94.56\"/><line class=\"tick major\" x1=\"191.42\" y1=\"110.30\" x2=\"196.39\" y2=\"110.86\"/><text class=\"ticklbl\" x=\"174.53\" y=\"108.40\">6</text><line class=\"tick\" x1=\"191.29\" y1=\"126.30\" x2=\"193.21\" y2=\"126.85\"/><line class=\"tick\" x1=\"185.59\" y1=\"141.22\" x2=\"187.39\" y2=\"142.09\"/><line class=\"tick\" x1=\"177.48\" y1=\"154.97\" x2=\"179.11\" y2=\"156.13\"/><line class=\"tick major\" x1=\"165.05\" y1=\"165.05\" x2=\"168.59\" y2=\"168.59\"/><text class=\"ticklbl\" x=\"153.03\" y=\"153.03\">7</text><path class=\"track\" stroke-width=\"5\" d=\"M39.19 160.81 A86 86 0 1 1 160.81 160.81\"/>\n<path class=\"fill tachArc\" stroke=\"#ff6884\" stroke-width=\"5\" pathLength=\"100\" stroke-dasharray=\"0 200\" style=\"opacity:0\" d=\"M39.19 160.81 A86 86 0 1 1 160.81 160.81\"/>\n<g class=\"tachNeedle\" style=\"opacity:0\" transform=\"rotate(135 100 100)\"><path d=\"M179 97 190 100 179 103Z\" fill=\"#ff6884\"/></g>\n<text x=\"100\" y=\"98\" text-anchor=\"middle\" font-size=\"50\" font-weight=\"200\" style=\"fill:var(--text)\" data-v=\"tachRpm\">–</text>\n<text x=\"100\" y=\"118\" text-anchor=\"middle\" font-size=\"9\" style=\"fill:var(--muted)\" font-weight=\"600\">RPM ×1000</text>\n<text x=\"100\" y=\"146\" text-anchor=\"middle\" font-size=\"12\" style=\"fill:var(--text)\" data-v=\"tachSpeed\">–</text>\n<text x=\"100\" y=\"158\" text-anchor=\"middle\" font-size=\"7\" style=\"fill:var(--muted)\" data-v=\"speedUnit\">MPH</text></svg>"; });
+try { cx5GaugeFocus = localStorage.getItem("cx5GaugeFocus") === "rpm" ? "rpm" : "speed"; } catch (e) {}
+setGaugeFocus(cx5GaugeFocus);
+
+function addRpmRedZone(svg, radius) {
+  const angle = (135 + 270 * RPM_REDLINE / RPM_MAX) * Math.PI / 180;
+  const end = 405 * Math.PI / 180;
+  const zone = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  zone.setAttribute("d", `M${100 + radius * Math.cos(angle)} ${100 + radius * Math.sin(angle)} A${radius} ${radius} 0 0 1 ${100 + radius * Math.cos(end)} ${100 + radius * Math.sin(end)}`);
+  zone.setAttribute("class", "rpmRedZone");
+  zone.setAttribute("fill", "none"); zone.setAttribute("stroke", "#ff4264"); zone.setAttribute("stroke-width", "5");
+  const arc = svg.querySelector(radius === 86 ? ".tachArc" : ".rpmArc");
+  svg.insertBefore(zone, arc);
+}
+document.querySelectorAll(".tachDial").forEach(svg => {
+  addRpmRedZone(svg, 86);
+  svg.setAttribute("aria-label", "SKYACTIV-G 2.5 RPM gauge; redline 6500 RPM");
+});
+document.querySelectorAll(".dial:not(.tachDial)").forEach(svg => addRpmRedZone(svg, 67));
+
+function updateCx5Tach(rpm, speed) {
+  put("tachRpm", rpm == null ? "–" : (rpm / 1000).toFixed(1));
+  put("tachSpeed", speed == null ? "–" : speed);
+  arc(".tachArc", (rpm || 0) / RPM_MAX * 100);
+  document.querySelectorAll(".tachNeedle").forEach(el => {
+    el.setAttribute("transform", `rotate(${135 + 270 * Math.max(0, Math.min(1, (rpm || 0) / RPM_MAX))} 100 100)`);
+    el.style.opacity = rpm == null ? 0 : 1;
+  });
+}
 
 let drawnFor = null;
 function drawTicks() {
@@ -790,16 +1080,27 @@ function drawTicks() {
   document.querySelectorAll(".ticks").forEach(g => { g.innerHTML = html; }); drawnFor = imperial;
 }
 
+function cx5MiniValue(id, value, min, max, state = "") {
+  const el = $(id + "Arc"), valid = value != null && Number.isFinite(value);
+  const pct = valid ? Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) : 0;
+  el.setAttribute("stroke-dasharray", pct.toFixed(1) + " 200");
+  el.style.opacity = valid && pct > 0 ? 1 : 0;
+  el.style.stroke = state === "bad" || state === "warn" ? `var(--${state})` : "";
+  el.closest("svg").setAttribute("aria-label", id + (valid ? " " + value : " unavailable"));
+}
+
 async function tick() {
   let s;
   try { s = await (await fetch("/api/car", {cache: "no-store"})).json(); }
-  catch (e) { $("carText").textContent = "Pi not reachable"; $("carPill").className = "pill bad"; return; }
+  catch (e) { s = {status: "Pi not reachable", units: imperial ? "imperial" : "metric", data: {}, age_s: null}; }
+  renderObdDiagnostics(s);
   imperial = s.units === "imperial";
   if (drawnFor !== imperial) drawTicks();
   const d = s.data || {};
   const live = s.status === "connected" && (s.age_s ?? 99) < 30;
   $("carText").textContent = live ? "Car connected" : "Car: " + (s.status || "?");
   $("carPill").className = "pill " + (live ? "ok" : "");
+  $("carPill").dataset.link = live ? "live" : s.status === "searching" ? "searching" : "offline";
 
   const kmh = live ? d.speed_kmh : null;
   const speed = kmh == null ? null : imperial ? Math.round(kmh / 1.609344) : kmh;
@@ -808,9 +1109,16 @@ async function tick() {
   put("speedUnit", imperial ? "MPH" : "KM/H");
   put("speedUnitL", imperial ? "mph" : "km/h");
   arc(".speedArc", (speed || 0) / SPEED_MAX() * 100);
+  document.querySelectorAll(".speedNeedle").forEach(el => {
+    el.setAttribute("transform", `rotate(${135 + 270 * Math.max(0, Math.min(1, (speed || 0) / SPEED_MAX()))} 100 100)`);
+    el.style.opacity = speed == null ? 0 : 1;
+  });
   const rpm = live ? d.rpm : null;
   put("rpm", rpm == null ? "–" : rpm.toLocaleString());
   arc(".rpmArc", (rpm || 0) / RPM_MAX * 100);
+  updateCx5Tach(rpm, speed);
+  const rpmState = rpm != null && rpm >= RPM_REDLINE ? "bad" : "";
+  putClass("rpm", rpmState); putClass("tachRpm", rpmState);
   $("throttle").textContent = live && d.throttle != null ? d.throttle + "%" : "–";
   bar("throttleBar", live ? d.throttle : 0);
   $("load").textContent = live && d.load != null ? d.load + "%" : "–";
@@ -823,7 +1131,7 @@ async function tick() {
   bar("coolantBar", c == null ? 0 : (c - 40) / 80 * 100, cc && cc !== "ok" ? `var(--${cc})` : "");
   $("coolantSub").textContent = c == null ? "" : c >= 110 ? "Overheating, pull over" : c >= 104 ? "Running hot" : c >= 75 ? "Normal" : "Warming up";
 
-  const v = d.battery_v;
+  const v = live ? d.battery_v : null;
   put("battery", v == null ? "–" : v.toFixed(1) + '<span class="unit">V</span>');
   const vc = v == null ? "" : v < 11.8 ? "bad" : v < 12.3 ? "warn" : "ok";
   putClass("battery", vc);
@@ -834,6 +1142,11 @@ async function tick() {
   putClass("fuel", f != null && f < 15 ? "bad" : "");
   bar("fuelBar", f, f != null && f < 15 ? "var(--bad)" : null);
   $("fuelSub").textContent = f != null && f < 15 ? "Low fuel" : "";
+  cx5MiniValue("coolant", c, 40, 120, cc);
+  cx5MiniValue("voltage", v, 8, 16, vc);
+  cx5MiniValue("fuel", f, 0, 100, f != null && f < 15 ? "bad" : "");
+  $("coolantMin").textContent = imperial ? "104°F" : "40°C";
+  $("coolantMax").textContent = imperial ? "248°F" : "120°C";
   $("hFuel").textContent = f == null ? "Fuel –" : "Fuel " + f + "%";
   $("hFuelBar").style.width = (f || 0) + "%";
   $("hFuelBar").style.background = f != null && f < 15 ? "var(--bad)" : "";
@@ -882,6 +1195,7 @@ async function tick() {
   ytNow = s.music && s.music.youtube || null;
   $("ytNone").style.display = ytNow ? "none" : "";
   moving = (kmh != null && kmh > 3) || ((nav.gps && nav.gps.fix && nav.gps.fix.speed) || 0) > 1.5;
+  if (moving) closeCx5Intro();
   renderYtNow();
   document.querySelectorAll(".playIcon").forEach(u => u.setAttribute("href", playing ? "#i-pause" : "#i-play"));
 
@@ -889,12 +1203,113 @@ async function tick() {
   $("listenText").textContent = s.listening ? "Listening…" : "Say “Hey Jarvis”";
   $("hGreet").textContent = s.listening ? "I'm listening…" : "Need any help?";
   $("heardText").textContent = s.heard || "Listening…";
+  if (window.JarvisExperience) window.JarvisExperience.car(s);
+}
+
+// Diagnostics consume the existing status APIs; tests and restarts happen only on a button press.
+let diagBusy = false, diagLastStatus = 0;
+function diagText(id, value) {
+  const el = $(id), text = String(value);
+  if (el.textContent !== text) el.textContent = text;
+}
+function openVoiceDiagnostics() {
+  location.hash = "system";
+  requestAnimationFrame(() => $("voiceDiag").scrollIntoView({block:"start"}));
+}
+function diagnosticsUnavailable(replied = false) {
+  diagText("diagPi", replied ? "Status unavailable" : "Pi unreachable"); $("diagPi").className = "pill bad";
+  diagText("diagHint", replied ? "The Pi replied, but its status could not be loaded. Check the full status page or retry shortly." : "The tablet cannot reach the Pi. Check that both devices are on the same network.");
+  diagText("diagMicState", "Live input status unavailable");
+  diagText("diagWakeState", "Status unavailable"); diagText("diagVolume", "Unavailable");
+  diagText("diagSpeech", "Speech status unavailable"); diagText("diagBt", "Status unavailable");
+  diagText("diagWifi", replied ? "Status check failed" : "Pi connection lost"); diagText("diagLevel", "– dBFS");
+  $("diagMeterFill").style.width = "0%";
+  $("diagMeter").removeAttribute("aria-valuenow"); $("diagMeter").setAttribute("aria-valuetext", "Unavailable");
+  diagText("diagChecked", diagLastStatus ? "Last successful status: " + new Date(diagLastStatus).toLocaleTimeString() : "No successful status update yet");
+}
+function renderVoiceDiagnostics(s) {
+  diagLastStatus = Date.now();
+  const mic = s.listen || {}, output = s.output, settings = s.settings || {};
+  const services = new Map((s.services || []).map(x => [x.name,x.active]));
+  const running = name => services.get(name) === "active";
+  const stamp = Number(mic.updated), age = Number.isFinite(stamp) ? Math.max(0,Date.now()/1000-stamp) : Infinity;
+  const fresh = age < 15, db = Number(mic.level_db), validLevel = fresh && mic.level_db != null && Number.isFinite(db);
+  diagText("diagPi", "Pi reachable"); $("diagPi").className = "pill ok";
+  diagText("diagMicName", settings.MIC_DEVICE || "Input not configured");
+  diagText("diagMicState", !fresh ? "Listener status is stale" : mic.mic === "ok" ? "Configured input · stream open" : "Microphone: " + (mic.mic || "unavailable"));
+  diagText("diagLevel", validLevel ? Math.round(db) + " dBFS" : "– dBFS");
+  $("diagMeterFill").style.width = validLevel ? Math.max(0,Math.min(100,(db+80)/80*100)) + "%" : "0%";
+  if (validLevel) { $("diagMeter").setAttribute("aria-valuenow",Math.max(-80,Math.min(0,db))); $("diagMeter").setAttribute("aria-valuetext",Math.round(db)+" decibels full scale"); }
+  else { $("diagMeter").removeAttribute("aria-valuenow"); $("diagMeter").setAttribute("aria-valuetext","Unavailable"); }
+  diagText("diagWakeState", !running("jarvis-listen") ? "Wake listener stopped" : !fresh ? "Waiting for fresh status" : mic.state === "listening" ? "Listening to your command" : "Waiting for wake word");
+  diagText("diagWakeWord", "Wake phrase: " + String(mic.wake_word || settings.WAKE_WORD || "hey_jarvis").replaceAll("_"," "));
+  diagText("diagLastWake", mic.last_wake ? new Date(mic.last_wake*1000).toLocaleString() : "Not detected this session");
+  diagText("diagLastHeard", mic.last_text || "Nothing recognized this session");
+  diagText("diagVolume", output ? output.muted ? "Muted" : output.volume + "%" : "Output unavailable");
+  diagText("diagOutput", output ? output.output || "No output device" : "Audio output service is unavailable");
+  diagText("diagSpeech", "Speech recognition: " + (running("jarvis-stt") ? "running" : "stopped") + " · Voice: " + (s.tts && s.tts.ok ? "ready" : "unavailable"));
+  const net = s.network || {}, names = (net.connections || []).map(c=>c.label||c.name).filter(Boolean);
+  diagText("diagWifi", (net.hotspot ? "Pi hotspot" : names.join(", ") || "No saved Wi-Fi connected") + " · Internet " + (net.online ? "online" : "offline"));
+  const bt = s.bluetooth || {};
+  diagText("diagBt", bt.connected ? "Connected" : bt.device ? "Configured, disconnected" : "No car stereo configured");
+  let hint = "Voice services are ready. Watch the input meter while speaking, or run a four-second microphone test.";
+  if (!running("jarvis-listen")) hint = "The wake listener is stopped. Restart it below.";
+  else if (!fresh) hint = "The listener is not publishing fresh status. Restart the wake listener below.";
+  else if (mic.mic !== "ok") hint = "The microphone stream is not ready. Check the USB connection and configured input.";
+  else if (!running("jarvis-stt")) hint = "Speech recognition is stopped. Restart speech recognition below.";
+  else if (!output) hint = "Reply audio is unavailable. Check the audio output service on the full status page.";
+  else if (output.muted || output.volume === 0) hint = "Replies are inaudible because output is muted or volume is zero. Use the volume button below.";
+  else if (validLevel && db <= -80) hint = "The input is quiet right now. If you are speaking, check the microphone's mute switch and configured input.";
+  diagText("diagHint",hint);
+  diagText("diagChecked","Status checked " + new Date(diagLastStatus).toLocaleTimeString());
+}
+function renderObdDiagnostics(s) {
+  const fresh = s.status === "connected" && (s.age_s ?? 99) < 30;
+  diagText("diagObd",fresh ? "Connected · fresh readings" : s.status === "connected" ? "Connected · readings stale" : s.status === "searching" ? "Searching for adapter" : s.status || "Unavailable");
+}
+function renderGpsDiagnostics(state) {
+  diagText("diagGps",state.gps ? state.gps.fix ? "GPS fix available" : "Waiting for GPS fix" : "Navigation status unavailable");
+}
+async function runDiagAction(action) {
+  if (diagBusy) return;
+  const actions = {
+    mic:{url:"/api/mic-test",body:{seconds:4,playback:true},busy:"Recording four seconds from the Pi microphone, then recognizing and playing it back…"},
+    speaker:{url:"/api/speaker-test",body:{},busy:"Playing the speaker test on the Pi…"},
+    volume:{url:"/api/volume",body:{level:40},busy:"Setting reply volume to 40%…"},
+    wake:{url:"/api/restart",body:{service:"jarvis-listen"},busy:"Restarting the wake listener…"},
+    recognition:{url:"/api/restart",body:{service:"jarvis-stt"},busy:"Restarting speech recognition…"},
+    obd:{url:"/api/restart",body:{service:"jarvis-obd"},busy:"Restarting the car-data connection…"},
+    bluetooth:{url:"/api/restart",body:{service:"jarvis-bluetooth"},busy:"Restarting the car-audio connection…"},
+    navigation:{url:"/api/restart",body:{service:"jarvis-nav"},busy:"Restarting navigation…"}
+  };
+  const spec = actions[action]; if (!spec) return;
+  diagBusy = true; $("voiceDiag").setAttribute("aria-busy","true");
+  const buttons = document.querySelectorAll("[data-diag-action]"); buttons.forEach(b=>b.disabled=true);
+  $("diagActionResult").className="diagResult"; diagText("diagActionResult",spec.busy);
+  const controller = new AbortController(), timer = setTimeout(()=>controller.abort(),75000);
+  try {
+    const response = await fetch(spec.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(spec.body),signal:controller.signal});
+    const data = await response.json();
+    if (!response.ok || data.ok === false || data.error) throw new Error(data.error || "The Pi could not complete that action.");
+    let result="Restart requested. Check the live status above as the service reconnects.";
+    if (action === "mic") result="Microphone test: " + (data.verdict || "completed") + "\nRecognized: " + (data.text || "No words recognized") + (Number.isFinite(data.peak_db) ? "\nPeak: " + data.peak_db.toFixed(1) + " dBFS" : "");
+    if (action === "speaker") result="Speaker test completed. You should hear a chime and a spoken test through the Pi's selected output.";
+    if (action === "volume") result="Reply volume set to 40%.";
+    diagText("diagActionResult",result);
+  } catch (e) {
+    $("diagActionResult").className="diagResult bad";
+    diagText("diagActionResult",e.name === "AbortError" ? "The action timed out. Check the Pi connection before trying again." : "Could not complete action: " + e.message);
+  } finally {
+    clearTimeout(timer); diagBusy=false;$("voiceDiag").setAttribute("aria-busy","false");buttons.forEach(b=>b.disabled=false);
+    slow();tick();navTick();
+  }
 }
 
 // Slower: conversation, volume and the Pi's health.
 async function slow() {
-  let s;
-  try { s = await (await fetch("/api/status", {cache: "no-store"})).json(); } catch (e) { return; }
+  let s, replied = false;
+  try { const response = await fetch("/api/status", {cache:"no-store"}); replied = true; if (!response.ok) throw new Error("Status unavailable"); s = await response.json(); } catch (e) { diagnosticsUnavailable(replied); return; }
+  renderVoiceDiagnostics(s);
   const o = s.output;
   $("outName").textContent = o ? "Playing on " + o.output : "Audio output service down";
   put("output", o ? esc(o.output) : "");
@@ -1003,6 +1418,7 @@ document.querySelectorAll("[data-knob]").forEach(k => {
 
 // ---------------------------------------------------------------- themes and settings
 const THEMES = {
+  glass: {name: "CX-5 Glass", note: "White Mazda · cyan glass · red accents", flavor: "dark"},
   graphite: {name: "Graphite", note: "Silver light on black", flavor: "dark"},
   midnight: {name: "Midnight", note: "Deep blue night", flavor: "dark"},
   canyon: {name: "Canyon", note: "Warm amber light", flavor: "dark"},
@@ -1017,6 +1433,7 @@ function seeded(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647
 let sceneId = 0;
 // Home's backdrop: dark glass with a few fine ribbons of light flowing across, tinted per theme.
 const SCENES = {
+  glass: {bg: ["#050c13", "#0b1d2a", "#122e40"], line: "#8fefff", haze: "#45aacd"},
   graphite: {bg: ["#050607", "#0b0d10", "#121519"], line: "#c9d4e4", haze: "#8fa3c0"},
   midnight: {bg: ["#03050d", "#07102a", "#0d1a3d"], line: "#8fb2ff", haze: "#3f66d6"},
   canyon: {bg: ["#090605", "#1a0f0a", "#2a160d"], line: "#f2b37e", haze: "#c46a33"},
@@ -1051,26 +1468,84 @@ function sceneSvg(theme, attrs) {
     + ribbons(theme.length * 11 + 5, 9, sc.line, 760, 90, theme === "daylight" ? .22 : .25);
   return `<svg ${attrs} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
 }
+function activeTheme() { return prefs.appearance === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches ? "glass" : "daylight" : prefs.theme; }
 function themeColor(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+let cx5IntroTimer = null, cx5IntroShown = false;
+function closeCx5Intro() {
+  clearTimeout(cx5IntroTimer);
+  if ($("cx5Intro").open) $("cx5Intro").close();
+}
+function showCx5Intro(replay = false) {
+  if (activeTheme() !== "glass" || document.body.dataset.layout === "drive" || moving || document.hidden || !replay && location.hash && location.hash !== "#home") return;
+  if (!replay) {
+    if (cx5IntroShown || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try { if (sessionStorage.getItem("cx5IntroShown")) return; sessionStorage.setItem("cx5IntroShown", "1"); } catch (e) {}
+  }
+  cx5IntroShown = true;
+  if (!$("cx5Intro").open) $("cx5Intro").showModal();
+  clearTimeout(cx5IntroTimer);
+  cx5IntroTimer = setTimeout(closeCx5Intro, 1800);
+}
+$("cx5IntroSkip").addEventListener("click", closeCx5Intro);
+$("cx5Intro").addEventListener("close", () => clearTimeout(cx5IntroTimer));
+
+let cx5View = "overhead", cx5PreviewSerial = 0, cx5Lighting = "low";
+try { if (localStorage.getItem("cx5View") === "perspective") cx5View = "perspective"; } catch (e) {}
+function updateCx5View() {
+  const image = $("cx5Vehicle"), top = cx5View === "overhead";
+  if (image.dataset.view !== cx5View) {
+    image.dataset.view = cx5View;
+    image.src = top ? cx5LightingAsset() : "/vendor/cx5-white-v1.png";
+    image.alt = top ? "White Mazda CX-5 from above with decorative headlight beams" : "White Mazda CX-5, front three-quarter view";
+    image.width = top ? 887 : 1774; image.height = top ? 1774 : 887;
+  }
+  document.querySelector(".cx5Hero").dataset.view = cx5View;
+  document.querySelectorAll("[data-car-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.carView === cx5View)));
+  document.querySelector(".cx5LightingControls").hidden = !top;
+}
+function setCx5View(view) {
+  if (!["overhead", "perspective"].includes(view)) return;
+  cx5View = view;
+  try { localStorage.setItem("cx5View", view); } catch (e) {}
+  updateCx5View();
+}
+function cx5LightingAsset() { return "/vendor/cx5-top-" + cx5Lighting + "-v1.svg"; }
+function setCx5Lighting(mode) {
+  if (!["off", "low", "high", "left", "right", "hazards"].includes(mode)) return;
+  cx5Lighting = mode;
+  $("cx5LightMode").value = mode;
+  $("cx5Vehicle").alt = "White Mazda CX-5 overhead, " + mode + " lighting preview (decorative)";
+  replayCx5Lights();
+}
+function replayCx5Lights() {
+  if (cx5View === "overhead") $("cx5Vehicle").src = cx5LightingAsset() + "?preview=" + (++cx5PreviewSerial);
+}
+
 let drawnScene = "";
 function applyPrefs() {
-  document.documentElement.dataset.theme = prefs.theme;
-  if (drawnScene !== prefs.theme) {
-    drawnScene = prefs.theme; $("scene").innerHTML = sceneSvg(prefs.theme, ""); document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
-    document.querySelector("#music .art").innerHTML = sceneSvg(prefs.theme, 'class="artScene"') + '<svg><use href="#i-note"/></svg>';
+  const effectiveTheme = activeTheme();
+  document.documentElement.dataset.theme = effectiveTheme;
+  updateCx5View();
+  if (drawnScene !== effectiveTheme) {
+    drawnScene = effectiveTheme; $("scene").innerHTML = sceneSvg(effectiveTheme, ""); document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
+    document.querySelector("#music .art").innerHTML = sceneSvg(effectiveTheme, 'class="artScene"') + '<svg><use href="#i-note"/></svg>';
   }
   document.querySelectorAll(".themeBtn").forEach(b => b.classList.toggle("on", b.dataset.theme === prefs.theme));
   document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.classList.toggle("on", prefs[g.dataset.pref] === b.dataset.v)));
   document.body.classList.toggle("homeMap", prefs.home === "map" || !!tripNow);
+  if (prefs.theme !== "glass") closeCx5Intro();
+  else showCx5Intro();
+  if (window.JarvisExperience) window.JarvisExperience.apply();
   clock();
   if (typeof chooseMap === "function") chooseMap(lastPos());
   if (map) { map.resize(); if (mapReady) setRoute(routeLine); }
 }
 async function setPref(key, value) {
   prefs[key] = value;
+  if (key === "theme") prefs.appearance = "manual";
   try { localStorage.setItem("dashPrefs", JSON.stringify(prefs)); } catch (e) {}
   applyPrefs();
-  try { await post("/api/prefs", {[key]: value}); } catch (e) {}
+  try { await post("/api/prefs", key === "theme" ? {[key]: value, appearance:"manual"} : {[key]: value}); } catch (e) {}
 }
 async function loadPrefs() {
   try {
@@ -1082,7 +1557,7 @@ async function loadPrefs() {
     }
   } catch (e) {}
 }
-$("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="themeBtn" data-theme="${k}" onclick="setPref('theme', '${k}')">${sceneSvg(k, 'class="thumb"')}<span class="n">${t.name}</span><span class="d">${t.note}</span></button>`).join("");
+$("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="themeBtn" data-theme="${k}" onclick="setPref('theme', '${k}')"><span class="themePreview">${sceneSvg(k, 'class="thumb"')}${k === "glass" ? '<img src="/vendor/cx5-white-v1.png" alt="" width="1792" height="896">' : ""}</span><span class="n">${t.name}</span><span class="d">${t.note}</span></button>`).join("");
 document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.addEventListener("click", () => setPref(g.dataset.pref, b.dataset.v))));
 
 // ---------------------------------------------------------------- map and navigation
@@ -1095,13 +1570,13 @@ const fmtTime = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 
 const TURN = {9: 45, 10: 90, 11: 135, 12: 180, 13: 180, 14: -135, 15: -90, 16: -45, 18: 45, 19: -45, 20: 45, 21: -45, 23: 20, 24: -20};
 
 function offlineStyle() {
-  const flavor = THEMES[prefs.theme].flavor;
+  const flavor = THEMES[activeTheme()].flavor;
   return {version: 8, glyphs: "/nav-data/assets/fonts/{fontstack}/{range}.pbf", sprite: location.origin + "/nav-data/assets/sprites/v4/" + flavor,
     sources: {protomaps: {type: "vector", url: "pmtiles://" + location.origin + "/nav-data/map.pmtiles",
       attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'}},
     layers: basemaps.layers("protomaps", basemaps.namedFlavor(flavor), {lang: "en"})};
 }
-const onlineStyle = () => "https://tiles.openfreemap.org/styles/" + (THEMES[prefs.theme].flavor === "light" ? "positron" : "dark");
+const onlineStyle = () => "https://tiles.openfreemap.org/styles/" + (THEMES[activeTheme()].flavor === "light" ? "positron" : "dark");
 
 const lastPos = () => (nav.gps || {}).fix || (nav.gps || {}).last;
 function setRoute(shape) {
@@ -1132,7 +1607,7 @@ function chooseMap(pos) {
   const b = nav.data && nav.data.bbox, inside = !pos || !b || (pos.lon >= b[0] && pos.lat >= b[1] && pos.lon <= b[2] && pos.lat <= b[3]);
   const wantOffline = nav.data && nav.data.map && (inside || !nav.online);
   const want = wantOffline ? "offline" : nav.online ? "online" : "";
-  const key = want + THEMES[prefs.theme].flavor;
+  const key = want + THEMES[activeTheme()].flavor;
   if (want && key !== mapMode) initMap(want === "offline" ? offlineStyle() : onlineStyle(), key);
 }
 function recenter() { follow = true; $("recenter").style.display = "none"; placeMe(true); }
@@ -1235,6 +1710,8 @@ function renderNav() {
 async function navTick() {
   try { nav = await (await fetch("/api/nav/state", {cache: "no-store"})).json(); } catch (e) { nav = {}; }
   if (nav.error) nav = {};
+  renderGpsDiagnostics(nav);
+  if (window.JarvisExperience) window.JarvisExperience.nav(nav);
   tripNow = nav.trip || null;
   document.body.classList.toggle("homeMap", prefs.home === "map" || !!tripNow);
   const key = tripNow ? JSON.stringify([tripNow.dest, tripNow.source, tripNow.rerouting]) : "";
@@ -1306,7 +1783,7 @@ function renderYtNow() {
   $("nowYt").style.display = ytNow ? "flex" : "none";
   if (!ytNow) { closeWatch(); return; }
   if ($("ytThumb").getAttribute("src") !== ytNow.thumb) $("ytThumb").src = ytNow.thumb;
-  $("watchBtn").disabled = moving;
+  $("watchBtn").disabled = moving || !!window.JarvisExperience && !window.JarvisExperience.canWatch();
   if (moving || !$("watchHelp").textContent.startsWith("This one")) $("watchHelp").textContent = moving ? "Video shows when the car is parked." : "";
   if (moving && watchingId) closeWatch();
   syncWatch();
@@ -1321,7 +1798,7 @@ function loadYtApi() {
 // The car keeps playing the sound; the video plays muted here and follows the car's position,
 // so the audio never moves to whatever device the dashboard is open on.
 async function watchVideo() {
-  if (moving || !ytNow) return;
+  if (moving || !ytNow || window.JarvisExperience && !window.JarvisExperience.canWatch()) return;
   watchingId = ytNow.id; $("watchTitle").textContent = (document.querySelector('[data-v="title"]') || {}).textContent || "";
   $("watch").classList.add("on");
   await loadYtApi();
@@ -1443,5 +1920,6 @@ clock(); setInterval(clock, 5000); drawTicks(); tick(); setInterval(tick, 1000);
 // Keep the tablet screen on while the dashboard is open, where the browser allows it.
 if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); }
 </script>
+<script src="/vendor/jarvis-experience-v1.js"></script>
 </body>
 </html>

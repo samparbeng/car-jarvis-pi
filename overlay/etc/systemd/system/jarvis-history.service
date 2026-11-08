@@ -1,0 +1,17 @@
+[Unit]
+Description=Car Jarvis local vehicle health and trip history
+After=jarvis-obd.service jarvis-nav.service
+Wants=jarvis-obd.service jarvis-nav.service
+
+[Service]
+User=jarvis
+Group=jarvis
+Environment=PYTHONPATH=/opt/car-jarvis PYTHONUNBUFFERED=1
+ExecStart=/opt/car-jarvis/venv/bin/python -m carjarvis.history
+Restart=always
+RestartSec=10
+Nice=10
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

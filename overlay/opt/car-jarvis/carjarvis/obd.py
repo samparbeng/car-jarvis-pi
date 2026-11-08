@@ -189,7 +189,7 @@ class Car:
             return {"status": self.status, "adapter": self.adapter, "data": dict(self.data),
                     "age_s": round(time.time() - self.last_update, 1) if self.last_update else None,
                     "trip": trip_summary(self.trip) if self.trip else None, "units": units(),
-                    "kuksa": kuksa.PUBLISHER.status}
+                    "kuksa": kuksa.PUBLISHER.status, "supported_pids": sorted(self.supported)}
 
 
 CAR = Car()

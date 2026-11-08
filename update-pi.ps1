@@ -4,6 +4,13 @@
 # The first time, it also makes an SSH key on this PC (if there isn't one) and
 # puts it on the Pi, so it asks for the Pi password once; after that, updates
 # (and ssh car-jarvis.local) work without a password.
+param([switch]$FullInstall, [switch]$Rollback, [switch]$CheckOnly, [string]$Release = "")
+if (-not $FullInstall) {
+    & (Join-Path $PSScriptRoot 'safe-update-pi.ps1') -Rollback:$Rollback -CheckOnly:$CheckOnly -Release $Release
+    exit $LASTEXITCODE
+}
+if ($Rollback -or $CheckOnly) { throw 'Use -Rollback / -CheckOnly without -FullInstall.' }
+
 $ErrorActionPreference = "Continue"
 $here = $PSScriptRoot
 
