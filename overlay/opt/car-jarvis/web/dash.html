@@ -136,6 +136,7 @@
   body[data-screen="home"] #map::after { content:""; position:absolute; inset:0; z-index:2;
     background:linear-gradient(90deg, color-mix(in srgb, var(--bg) 95%, transparent) 0, color-mix(in srgb, var(--bg) 85%, transparent) 28%, color-mix(in srgb, var(--bg) 0%, transparent) 42%, color-mix(in srgb, var(--bg) 0%, transparent) 62%, color-mix(in srgb, var(--bg) 85%, transparent) 74%, color-mix(in srgb, var(--bg) 95%, transparent) 100%); }
   .me { width:30px; height:30px; display:grid; place-items:center; }
+  .spot { padding:8px 12px; border-radius:14px; background:var(--accent); color:var(--on-accent); font-weight:600; font-size:14px; box-shadow:0 8px 20px rgb(0 0 0 / .4); }
   .me svg { width:30px; height:30px; color:var(--text); filter:drop-shadow(0 1px 3px #000); }
   .maplibregl-ctrl-attrib { background:color-mix(in srgb, var(--bg) 60%, transparent) !important; color:var(--muted); font-size:10px; }
   .maplibregl-ctrl-attrib a { color:var(--muted) !important; }
@@ -261,6 +262,7 @@
   .seg { display:inline-flex; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
   .seg button { min-height:48px; min-width:0; border:0; border-radius:0; background:transparent; padding:0 16px; font-size:14px; }
   .seg button.on { background:var(--accent); color:var(--on-accent); }
+  .seg { flex-wrap:wrap; max-width:100%; } .pref > * { min-width:0; max-width:100%; }
 
   /* System */
   #system.on { grid-template-columns:repeat(4, minmax(0, 1fr)); grid-template-rows:none; grid-auto-rows:max-content; align-content:start; overflow:auto; }
@@ -691,6 +693,21 @@
         <div class="card"><div class="label">Memory</div><div class="val num" id="sMem">–</div><div class="bar"><div id="sMemBar"></div></div></div>
         <div class="card"><div class="label">Storage</div><div class="val num" id="sDisk">–</div><div class="bar"><div id="sDiskBar"></div></div></div>
         <div class="card span">
+          <div class="label">Voice</div>
+          <div class="pref"><div><div>Jarvis's voice</div><div class="help">The natural voices (Ryan, Lessac, Cori) sound most human.</div></div>
+            <div class="seg" data-pref="voice"><button data-v="alan">Alan (UK)</button><button data-v="northern">Northern (UK)</button><button data-v="ryan">Ryan (US)</button><button data-v="lessac">Lessac (US)</button><button data-v="cori">Cori (UK)</button></div></div>
+          <div class="pref"><div>Speaking pace</div>
+            <div class="seg" data-pref="pace"><button data-v="normal">Normal</button><button data-v="faster">A bit faster</button></div></div>
+          <div class="ctl" style="margin-top:6px"><button class="linkBtn" onclick="post('/api/voice/try', {})">Hear it</button></div>
+        </div>
+        <div class="card span">
+          <div class="label">Answers</div>
+          <div class="pref"><div><div>Offline AI</div><div class="help">Used without internet, or without a Claude key. Smarter takes a few seconds longer.</div></div>
+            <div class="seg" data-pref="ai"><button data-v="smart">Smarter</button><button data-v="fast">Faster</button></div></div>
+          <div class="pref"><div><div>Claude, when online</div><div class="help" id="aiHelp">Much better answers when the car has internet. Get a key at console.anthropic.com; costs about a cent a day.</div></div>
+            <div class="ctl" id="aiKeyBox"><input id="aiKey" type="password" placeholder="sk-ant-…" autocomplete="off" style="min-height:48px; min-width:0; width:min(260px, 60vw); font:inherit; color:var(--text); background:rgb(var(--ink) / .05); border:1px solid var(--line); border-radius:14px; padding:0 14px; outline:none"><button class="linkBtn" onclick="saveAiKey()">Save</button></div></div>
+        </div>
+        <div class="card span">
           <div class="label">YouTube account</div>
           <div class="pref" style="border:0"><div><div id="ytAcctState">Checking…</div><div class="help" id="ytAcctHelp"></div></div>
             <button class="linkBtn" id="ytAcctBtn" onclick="ytAccount()">Sign in to YouTube</button></div>
@@ -857,6 +874,7 @@ async function tick() {
     if (shownScreenAt && Date.now() / 1000 - s.screen.time < 15) {
       location.hash = s.screen.name;
       if (s.screen.watch) setTimeout(() => { if (!moving && ytNow) watchVideo(); }, 300);
+      if (s.screen.focus) setTimeout(() => showSpot(s.screen.focus), 400);
     }
     shownScreenAt = s.screen.time;
   }
@@ -990,7 +1008,7 @@ const THEMES = {
   canyon: {name: "Canyon", note: "Warm amber light", flavor: "dark"},
   daylight: {name: "Daylight", note: "Bright, for sunny days", flavor: "light"},
 };
-let prefs = {theme: "graphite", home: "art", clock: "12", online: "on", greeting: "on", memory: "on"};
+let prefs = {theme: "graphite", home: "art", clock: "12", online: "on", greeting: "on", memory: "on", ai: "smart", voice: "alan", pace: "normal"};
 const timeStr = d => d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", hour12: prefs.clock !== "24"});
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("dashPrefs")) || {}); } catch (e) {}
 
@@ -1128,7 +1146,7 @@ function placeMe(jump) {
   const driving = tripNow && g.fix;
   map.easeTo({center: [pos.lon, pos.lat], zoom: driving ? 16 : 14, pitch: driving ? 50 : 0, bearing: driving && g.fix.track != null ? g.fix.track : 0, duration: jump ? 400 : 900});
 }
-function onScreen() { if (map) { map.resize(); placeMe(true); } if (document.body.dataset.screen === "search") $("q").focus(); if (document.body.dataset.screen === "system") { loadMemory(); loadYtAccount(); } renderNav(); }
+function onScreen() { if (map) { map.resize(); placeMe(true); } if (document.body.dataset.screen === "search") $("q").focus(); if (document.body.dataset.screen === "system") { loadMemory(); loadYtAccount(); loadAi(); } renderNav(); }
 
 // Settings: YouTube sign-in happens in a browser on the Pi's own screen (or over VNC).
 let ytAcct = null, ytAcctTimer = null;
@@ -1144,6 +1162,21 @@ function renderYtAccount(a) {
   $("ytAcctBtn").disabled = !a.desktop && !a.signed_in;
   clearTimeout(ytAcctTimer);
   if (open && document.body.dataset.screen === "system") ytAcctTimer = setTimeout(loadYtAccount, 4000);
+}
+// Settings: the Claude key goes in once; afterwards only "a key is saved" and a way to remove it.
+function renderAi(a) {
+  $("aiHelp").textContent = a.cloud ? "Key saved. Claude answers whenever the car is online" + (a.online ? " (online now)." : " (offline now: the Pi answers).")
+    : "Much better answers when the car has internet. Get a key at console.anthropic.com; costs about a cent a day.";
+  $("aiKeyBox").innerHTML = a.cloud ? '<button class="linkBtn" onclick="saveAiKey(true)">Remove key</button>'
+    : '<input id="aiKey" type="password" placeholder="sk-ant-…" autocomplete="off" style="min-height:48px; min-width:0; width:min(260px, 60vw); font:inherit; color:var(--text); background:rgb(var(--ink) / .05); border:1px solid var(--line); border-radius:14px; padding:0 14px; outline:none"><button class="linkBtn" onclick="saveAiKey()">Save</button>';
+}
+async function loadAi() { try { renderAi(await (await fetch("/api/ai", {cache: "no-store"})).json()); } catch (e) {} }
+async function saveAiKey(remove) {
+  const key = remove ? "" : ($("aiKey") || {}).value || "";
+  if (!remove && !key.trim()) return;
+  const r = await post("/api/ai/key", {key}).catch(() => null);
+  if (r && !r.ok) { const j = await r.json().catch(() => ({})); $("aiHelp").textContent = (j.error || "Couldn't save it") + "."; return; }
+  loadAi();
 }
 async function loadYtAccount() { try { renderYtAccount(await (await fetch("/api/youtube/account", {cache: "no-store"})).json()); } catch (e) {} }
 async function ytAccount() {
@@ -1339,6 +1372,17 @@ async function previewPlace(i) {
     if (map && j.shape.length) { const b = new maplibregl.LngLatBounds(); j.shape.forEach(c => b.extend([c[1], c[0]])); map.fitBounds(b, {padding: 90, duration: 700}); }
   } catch (e) { $("pvInfo").textContent = e.message; }
 }
+// "Where did I park": a marker on the map where the car was last.
+let spotMarker = null;
+function showSpot(f) {
+  if (!map || !mapReady) return setTimeout(() => showSpot(f), 500);
+  follow = false;
+  if (spotMarker) spotMarker.remove();
+  const el = document.createElement("div");
+  el.className = "spot"; el.textContent = f.label || "Here";
+  spotMarker = new maplibregl.Marker({element: el, anchor: "bottom"}).setLngLat([f.lon, f.lat]).addTo(map);
+  map.flyTo({center: [f.lon, f.lat], zoom: 16, pitch: 0, bearing: 0});
+}
 function closePreview() { pending = null; setRoute(null); recenter(); renderNav(); }
 async function startTrip() {
   const p = pending; if (!p) return;
@@ -1353,7 +1397,7 @@ async function post(path, body) {
   return fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 }
 applyPrefs(); loadPrefs(); setInterval(loadPrefs, 5000);
-if (document.body.dataset.screen === "system") { loadMemory(); loadYtAccount(); }
+if (document.body.dataset.screen === "system") { loadMemory(); loadYtAccount(); loadAi(); }
 navTick(); setInterval(navTick, 1000);
 async function send(text) { try { await post("/api/command", {text, speak: false}); } catch (e) {} tick(); slow(); }
 function playPause() { send(playing ? "pause" : "resume"); }

@@ -119,6 +119,47 @@ def main():
     check("YouTube sign-in opens Settings", r["intent"] == "yt_sign_in" and brain.Ctx.screen["name"] == "system", r["reply"])
     check("'show the video' with nothing playing says so", say("show the video")["reply"] == "No YouTube video is playing.")
 
+    # Two speech recognizers: the version that's a command wins over one that isn't.
+    r = brain.handle("watch time is it", do_speak=False, alternatives=["what time is it"])
+    check("uses the other recognizer's version when it's the command", r["intent"] == "tell_time", r["intent"])
+    r = brain.handle("open youtube", do_speak=False, alternatives=["open you chew"])
+    check("keeps the first version when both could be", r["intent"] == "open_screen", r["intent"])
+
+    # Car smarts: the odometer and service intervals come from the trips the OBD service adds up.
+    driven = {"km": 100.0}
+    brain.try_json = lambda url, data=None, timeout=10: dict(driven) if url.endswith("/total") else {}
+    brain.imperial = lambda: True
+    r = say("the car has 45 000 miles")
+    check("sets the odometer from speech", "45,000 miles" in r["reply"], r["reply"])
+    r = say("i just got an oil change")
+    check("records an oil change", r["intent"] == "service_done" and "5,000 miles" in r["reply"], r["reply"])
+    driven["km"] = 100 + 4800 * brain.KM_PER_MI
+    r = say("when is my next oil change")
+    check("oil change due in 200 miles", r["reply"] == "Your oil change is due in 200 miles.", r["reply"])
+    check("the greeting mentions it", "oil change is due in 200 miles" in brain.service_reminder())
+    r = say("what's the mileage")
+    check("odometer", "49,800 miles" in r["reply"], r["reply"])
+
+    spot = {"name": "Wawa", "kind": "fuel", "area": "Market Street", "lat": 39.95, "lon": -75.16, "distance_m": 1931}
+
+    def nav(path, data=None):
+        if path == "/state":
+            return {"gps": {"fix": None, "last": {"lat": 39.95, "lon": -75.16, "time": 1794000000}}, "trip": None}
+        if path.startswith("/nearby"):
+            return {"results": [spot]}
+        return {}
+    brain.nav_call = nav
+    started = []
+    brain.nav_start = lambda place: started.append(place) or {"live": True, "distance": "1 mile", "duration": "3 minutes"}
+    r = say("where did i park")
+    check("where did I park", r["reply"].startswith("The car is near Wawa") and brain.Ctx.screen["focus"]["lat"] == 39.95, r["reply"])
+    r = say("find the nearest gas station")
+    check("finds a gas station", "Wawa" in r["reply"] and "1.2 miles" in r["reply"], r["reply"])
+    r = say("take me there")
+    check("'take me there' goes to it", started and started[0]["name"] == "Wawa", r["reply"])
+    check("'find me a restaurant' is a nearby search", say("find me a restaurant")["intent"] == "find_nearby")
+    check("'find my keys' isn't", say("find my keys")["intent"] != "find_nearby")
+
     print(f"\n{fails} failed")
     sys.exit(1 if fails else 0)
 

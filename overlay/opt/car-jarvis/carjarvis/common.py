@@ -27,7 +27,9 @@ DEFAULTS = {
     "BT_DEVICE": "",                    # car stereo's Bluetooth address, e.g. 00:11:22:33:44:55
     "VOLUME": "70",
     "LLM": "auto",                      # off, local, cloud, or auto (cloud when online, else local)
-    "LOCAL_LLM_MODEL": "qwen2.5:1.5b",
+    "LOCAL_LLM_MODEL": "qwen2.5:3b",    # the offline model setup installs
+    "SMART_LLM_MODEL": "qwen2.5:3b",    # Settings: "smarter" offline answers (when installed)
+    "FAST_LLM_MODEL": "qwen2.5:1.5b",   # Settings: "faster" offline answers (when installed)
     "CLOUD_LLM_PROVIDER": "anthropic",  # anthropic or openai (any OpenAI-compatible API)
     "CLOUD_LLM_MODEL": "claude-haiku-5-5",
     "CLOUD_LLM_API_KEY": "",
@@ -42,6 +44,7 @@ DEFAULTS = {
     "OBD_OVERHEAT_C": "110",
     "OBD_LOW_CHARGING_V": "12.8",
     "OBD_LOW_BATTERY_V": "11.8",
+    "LOW_FUEL_PCT": "15",               # below this, Jarvis warns once every half hour and finds a gas station
     "NTFY_TOPIC": "",                   # ntfy.sh topic for "car's running" phone notifications
     "NTFY_URL": "https://ntfy.sh",
     "KUKSA": "auto",                    # publish car data to a KUKSA databroker (AGL's vehicle data hub): auto, on, off

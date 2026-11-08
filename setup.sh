@@ -31,9 +31,21 @@ OLLAMA_VERSION=v0.40.13
 OLLAMA_SHA256=913d9a28da6da86d551ce4ca531457767bb14d511cbc1d5ca93e9b3b8b9a8666
 VOSK_URL=https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
 VOSK_SHA256=30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
+# Whisper tiny.en for faster-whisper (CTranslate2, int8 at load), pinned to one revision.
+WHISPER_URL=https://huggingface.co/Systran/faster-whisper-tiny.en/resolve/0d3d19a32d3338f10357c0889762bd8d64bbdeba
+WHISPER_FILES="config.json:14b1b421a90349bc551b881461426b561a874049cb9e4c4864f2ca384f6a7cc5
+model.bin:1a5afae06a4db91c975c9a9d78be5cc110ee4ea022ad57d55492e4550e936b2a
+tokenizer.json:929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df
+vocabulary.txt:ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf"
 PIPER_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alan/medium/en_GB-alan-medium
 PIPER_SHA256=0a309668932205e762801f1efc2736cd4b0120329622adf62be09e56339d3330
 PIPER_JSON_SHA256=c0f0d124e5895c00e7c03b35dcc8287f319a6998a365b182deb5c8e752ee8c1e
+# More voices to choose from in Settings: path under rhasspy/piper-voices, .onnx and .onnx.json checksums.
+PIPER_VOICES_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en
+PIPER_VOICES="en_GB/northern_english_male/medium/en_GB-northern_english_male-medium:57a219ae8e638873db7d18893304be5069c42868f392bb95c3ff17f0690d0689:69557ed3d974463453e9b0c09dd99a7ed0e52b8b87b64b357dbeeb2540a97d47
+en_US/ryan/high/en_US-ryan-high:b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca:c6d3b98f08315cb4bebf0d49d50fc4ff491b503c64b940cd3d5ca28543b48011
+en_US/lessac/high/en_US-lessac-high:4cabf7c3a638017137f34a1516522032d4fe3f38228a843cc9b764ddcbcd9e09:db42b97d9859f257bc1561b8ed980e7fb2398402050a74ddd6cbec931a92412f
+en_GB/cori/high/en_GB-cori-high:470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903:9e7fb5b5671612c22f3c81cbe46c1ae87b031a4632bcb509e499dad6f1e2adec"
 KUKSA_VERSION=0.6.1  # the KUKSA databroker AGL unagi ships
 KUKSA_SHA256=5a54e021fbaed16a023b13305895158ccf261a31176860a2352bbe9146c13ab9
 VSS_JSON_URL=https://github.com/COVESA/vehicle_signal_specification/releases/download/v6.0/vss.json
@@ -43,7 +55,7 @@ OWW_FILES="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced
 embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f
 hey_jarvis_v0.1.onnx:94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb"
 
-STEPS="packages jellyfin users python models ollama kuksa app system network services llm-model jellyfin-setup selftest"  # app..services and selftest run every time
+STEPS="packages jellyfin users python whisper voices youtube models ollama kuksa app system network services llm-model jellyfin-setup selftest"  # app..services and selftest run every time
 JARVIS_SERVICES="jarvis-audio-setup jarvis-output jarvis-player jarvis-tts jarvis-stt jarvis-brain jarvis-listen jarvis-web jarvis-network jarvis-bluetooth jarvis-obd jarvis-nav jarvis-power"
 
 # ---------------------------------------------------------------- helpers
@@ -234,6 +246,29 @@ if step python "Installing the Python voice libraries (1-3 min)"; then
     "$APP/venv/bin/python" -c "import numpy, onnxruntime, vosk, piper; print('    numpy', numpy.__version__, '/ onnxruntime', onnxruntime.__version__)"
     echo "$REQ_SUM" > "$APP/venv/.requirements"
     finish python
+fi
+
+# ---------------------------------------------------------------- Whisper
+# A second, more accurate speech recognizer (jarvis-stt uses it after Vosk), ~80 MB.
+if step whisper "Downloading the Whisper speech model (~80 MB)"; then
+    install -d "$MODELS/whisper"
+    while IFS=: read -r f sum; do
+        fetch "$WHISPER_URL/$f" "$MODELS/whisper/$f" "$sum"
+    done <<<"$WHISPER_FILES"
+    chmod -R a+rX "$MODELS/whisper"
+    finish whisper
+fi
+
+# ---------------------------------------------------------------- voices
+if step voices "Downloading more voices for Jarvis (~360 MB)"; then
+    install -d "$MODELS/piper"
+    while IFS=: read -r path sum jsum; do
+        n=$(basename "$path")
+        fetch "$PIPER_VOICES_URL/$path.onnx" "$MODELS/piper/$n.onnx" "$sum"
+        fetch "$PIPER_VOICES_URL/$path.onnx.json" "$MODELS/piper/$n.onnx.json" "$jsum"
+    done <<<"$PIPER_VOICES"
+    chmod -R a+rX "$MODELS/piper"
+    finish voices
 fi
 
 # ---------------------------------------------------------------- YouTube

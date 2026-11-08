@@ -1,11 +1,23 @@
-"""Open questions: a cloud LLM when online and configured, else the local Ollama model."""
+"""Open questions: a cloud LLM when online and configured, else the local Ollama model.
+
+The cloud key comes from CLOUD_LLM_API_KEY in the config, or from Settings on the dashboard
+(STATE_DIR/cloud-llm.key). Settings also picks the local model: "smart" (SMART_LLM_MODEL, 3B) or "fast" (FAST_LLM_MODEL,
+1.5B), when that model is installed in Ollama; otherwise LOCAL_LLM_MODEL (what setup installs).
+"""
 import datetime
 import json
+import os
 import re
+import threading
+import time
 import urllib.request
 
 from . import memory, system
-from .common import get_logger, http_json, online, setting
+from .common import STATE_DIR, get_logger, http_json, online, read_json, setting
+
+KEY_FILE = os.path.join(STATE_DIR, "cloud-llm.key")
+PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
+_models = [0.0, []]
 
 SYSTEM = ("You are {name}, a voice assistant in a car. Your answers are spoken aloud to the driver, "
           "so reply in one to three short sentences of plain speech: no lists, markdown, emoji or URLs. "
@@ -37,12 +49,70 @@ def mode():
     return m if m in ("off", "local", "cloud", "auto") else "auto"
 
 
+def cloud_key():
+    if setting("CLOUD_LLM_API_KEY"):
+        return setting("CLOUD_LLM_API_KEY")
+    try:
+        return open(KEY_FILE).read().strip()
+    except OSError:
+        return ""
+
+
+def save_cloud_key(key):
+    if not key:
+        if os.path.exists(KEY_FILE):
+            os.remove(KEY_FILE)
+        return
+    fd = os.open(KEY_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(key.strip() + "\n")
+    os.replace(KEY_FILE + ".tmp", KEY_FILE)
+
+
 def cloud_ready():
-    return bool(setting("CLOUD_LLM_API_KEY")) and online()
+    return bool(cloud_key()) and online()
+
+
+def installed_models():
+    """The models Ollama has (checked at most once a minute)."""
+    if time.time() - _models[0] > 60:
+        try:
+            tags = http_json("http://127.0.0.1:11434/api/tags", timeout=3)
+            _models[1] = [m["name"] for m in tags.get("models", [])]
+        except Exception:
+            pass
+        _models[0] = time.time()
+    return _models[1]
+
+
+def local_model():
+    choice = (read_json(PREFS_FILE, {}) or {}).get("ai", "smart")
+    want = setting("FAST_LLM_MODEL") if choice == "fast" else setting("SMART_LLM_MODEL")
+    have = installed_models()
+    if want in have:
+        return want
+    return setting("LOCAL_LLM_MODEL")
+
+
+def warm_up():
+    """Loads the local model in the background, so the first question isn't the slow one."""
+    if mode() in ("off", "cloud"):
+        return
+    def go():
+        for _ in range(12):   # Ollama may still be starting at boot
+            try:
+                _models[0] = 0
+                http_json("http://127.0.0.1:11434/api/generate", {"model": local_model(), "prompt": "", "keep_alive": "30m"}, timeout=180)
+                log.info("local model %s loaded", local_model())
+                return
+            except Exception as e:
+                log.info("couldn't load the local model yet: %s", e)
+                time.sleep(20)
+    threading.Thread(target=go, daemon=True).start()
 
 
 def ask_cloud(question):
-    key, model = setting("CLOUD_LLM_API_KEY"), setting("CLOUD_LLM_MODEL")
+    key, model = cloud_key(), setting("CLOUD_LLM_MODEL")
     system, messages = conversation(question)
     if setting("CLOUD_LLM_PROVIDER").lower() == "openai":
         url = (setting("CLOUD_LLM_URL") or "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
@@ -59,7 +129,7 @@ def ask_local(question, on_sentence=None):
     """Streams the answer from Ollama, handing each finished sentence to on_sentence
     so speech can start before the whole answer is ready."""
     system, messages = conversation(question)
-    body = {"model": setting("LOCAL_LLM_MODEL"), "stream": True, "keep_alive": "30m",
+    body = {"model": local_model(), "stream": True, "keep_alive": "30m",
             "options": {"num_predict": 160, "num_ctx": 2048, "temperature": 0.6},
             "messages": [{"role": "system", "content": system}] + messages}
     req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),

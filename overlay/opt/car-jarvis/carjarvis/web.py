@@ -14,7 +14,7 @@ import urllib.parse
 
 import numpy as np
 
-from . import audio, memory, stt, system, youtube
+from . import audio, llm, memory, stt, system, youtube
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
                      speak, try_json, version, write_json_atomic)
 
@@ -149,7 +149,8 @@ def nav_stop(req):
 
 PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
 PREFS = {"theme": ("graphite", "midnight", "canyon", "daylight"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
-         "greeting": ("on", "off"), "memory": ("on", "off")}
+         "greeting": ("on", "off"), "memory": ("on", "off"), "ai": ("smart", "fast"),
+         "voice": ("alan", "northern", "ryan", "lessac", "cori"), "pace": ("normal", "faster")}
 
 
 @api.get("/api/prefs")
@@ -184,6 +185,29 @@ def forget_memory(req):
     elif not memory.forget(kind, item):
         return 400, {"error": "unknown kind"}
     return memory.summary()
+
+
+@api.get("/api/ai")
+def ai_state(req):
+    st = (try_json(local_url("BRAIN_PORT", "/state"), timeout=5) or {}).get("llm") or {}
+    return {**st, "models": llm.installed_models()}
+
+
+@api.post("/api/voice/try")
+def voice_try(req):
+    """Says a sentence in the voice just chosen in Settings."""
+    try_json(local_url("TTS_PORT", "/speak"), {"text": "Hello, I'm Jarvis. This is how I'll sound."}, timeout=10)
+    return {"ok": True}
+
+
+@api.post("/api/ai/key")
+def ai_key(req):
+    """Saves (or with an empty key, removes) the Claude API key typed in Settings. The key never comes back out."""
+    key = str(req.body.get("key", "")).strip()
+    if key and not re.fullmatch(r"sk-[A-Za-z0-9_\-]{20,200}", key):
+        return 400, {"error": "that doesn't look like an API key (they start with sk-)"}
+    llm.save_cloud_key(key)
+    return {"cloud": bool(llm.cloud_key())}
 
 
 @api.get("/api/commands")

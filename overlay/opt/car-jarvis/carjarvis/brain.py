@@ -159,7 +159,7 @@ def usual_places(m, text):
     return "You most often go to " + ", ".join(f"{t['name']} ({t['n']} times)" for t in trips) + "."
 
 
-@intent(r"^(?:yes|yeah|yep|sure|ok|okay|please do|do it|let's go|go ahead|sounds good)$")
+@intent(r"^(?:yes|yeah|yep|sure|ok|okay|please do|do it|let's go|go ahead|sounds good|take me there|go there)(?: please)?$")
 def accept_suggestion(m, text):
     if not Ctx.suggestion or time.time() - Ctx.suggestion[0] > 300:
         return None
@@ -397,7 +397,9 @@ COMMANDS = [
     ("Navigation", ["Navigate to Independence Hall", "Take me home", "How far is it", "Stop navigation",
                     "Remember this place as the gym", "Where do I usually go"]),
     ("The car", ["How's the car", "What's my coolant temperature", "How much gas is left", "What's my speed",
-                 "Check engine codes", "Clear the codes", "How was this trip", "Battery voltage"]),
+                 "Check engine codes", "Clear the codes", "How was this trip", "Battery voltage",
+                 "The car has 45000 miles", "I just got an oil change", "When is my next oil change", "What's the mileage",
+                 "Where did I park", "Find the nearest gas station", "Find coffee nearby", "Find a charging station"]),
     ("Remembering", ["My name is Kojo", "Remember that my oil change is due in March", "Remember to buy milk",
                      "What do you remember", "Forget about the oil change", "Where were we"]),
     ("Screens and settings", ["Open YouTube, open music, show me the map, open settings",
@@ -428,6 +430,188 @@ def help_topic(m, text):
 @api.get("/commands")
 def commands_api(req):
     return {"groups": [{"name": n, "say": say} for n, say in COMMANDS]}
+
+
+# ---------------------------------------------------------------- car smarts: service, parking, nearby places
+# Jarvis can't read the odometer, so it adds up the trips the OBD adapter logs. "The car has 45,000
+# miles" sets where that count starts; "I just got an oil change" records when it was done.
+MAINTENANCE = {"oil": ("oil change", 5000, 6), "tires": ("tire rotation", 7500, 0), "air filter": ("air filter", 15000, 0)}
+SERVICE_NAMES = {"oil": "oil", "oil change": "oil", "the oil": "oil", "tires": "tires", "tires rotated": "tires", "tire rotation": "tires",
+                 "the tires rotated": "tires", "tires rotation": "tires", "air filter": "air filter", "the air filter": "air filter"}
+KM_PER_MI = 1.609344
+
+
+def driven_km():
+    """Distance driven while Car Jarvis was connected, or None without the car data service."""
+    out = try_json(local_url("OBD_PORT", "/total"), timeout=3)
+    return out["km"] if out and "km" in out else None
+
+
+def service_data():
+    try:
+        return json.loads(memory.get("service") or "{}")
+    except ValueError:
+        return {}
+
+
+def odometer_km(data=None):
+    data = data or service_data()
+    km = driven_km()
+    return None if km is None else km + data.get("offset_km", 0)
+
+
+def miles(km):
+    return f"{round(km / KM_PER_MI):,} miles" if imperial() else f"{round(km):,} kilometers"
+
+
+def joined_digits(text):
+    return re.sub(r"(\d) (?=\d{3}\b)", r"\1", text)   # "45 000" (speech, after normalizing "45,000") -> 45000
+
+
+@intent(r"^(?:the car has|my car has|my odometer (?:is|says|reads|is at)|the odometer (?:is|says|reads|is at)|(?:my |the )?mileage is) "
+        r"([\d ]+|[a-z -]+?)(?: miles| kilometers| km)?(?: on it)?$")
+def set_odometer(m, text):
+    n = int(joined_digits(m.group(1)).replace(" ", "")) if re.fullmatch(r"[\d ]+", m.group(1)) else words_to_number(m.group(1))
+    if not n:
+        return None
+    km_now = driven_km()
+    if km_now is None:
+        return "I need the car data connection to keep count. Plug in the OBD adapter first."
+    data = service_data()
+    data["offset_km"] = n * (KM_PER_MI if imperial() else 1) - km_now
+    memory.put("service", json.dumps(data))
+    return f"Got it, {miles(n * (KM_PER_MI if imperial() else 1))}. I'll keep count from here."
+
+
+@intent(r"^i (?:just )?(?:changed|got|had|did) (?:the |an |my )?(oil change|oil|tires rotated|tire rotation|air filter)(?: changed| done| replaced)?(?: today)?$",
+        r"^(?:just )?(?:got|had) (?:an |the |my )?(oil change|tire rotation|tires rotated)(?: today)?$")
+def service_done(m, text):
+    key = SERVICE_NAMES.get(m.group(1), "oil")
+    name, every_mi, _ = MAINTENANCE[key]
+    data = service_data()
+    data.setdefault("done", {})[key] = {"km": odometer_km(data), "time": time.time()}
+    memory.put("service", json.dumps(data))
+    return f"Noted your {name}. I'll remind you in {every_mi:,} miles" + (", or six months." if key == "oil" else ".")
+
+
+def service_status():
+    """[(name, miles_left or None, days_left or None)] for each service that has been recorded."""
+    data, now_km, out = service_data(), None, []
+    now_km = odometer_km(data)
+    for key, done in data.get("done", {}).items():
+        name, every_mi, every_months = MAINTENANCE[key]
+        mi_left = None
+        if done.get("km") is not None and now_km is not None:
+            mi_left = every_mi - (now_km - done["km"]) / KM_PER_MI
+        days_left = every_months * 30.4 - (time.time() - done["time"]) / 86400 if every_months else None
+        out.append((name, mi_left, days_left))
+    return out
+
+
+def service_line(name, mi_left, days_left):
+    parts = []
+    if mi_left is not None:
+        parts.append(f"{round(-mi_left):,} miles overdue" if mi_left < 0 else f"due in {round(mi_left):,} miles")
+    if days_left is not None and (mi_left is None or days_left < 30):
+        parts.append(f"{round(-days_left)} days overdue" if days_left < 0 else f"due in {round(days_left)} days")
+    return f"Your {name} is " + " or ".join(parts) + "." if parts else ""
+
+
+@intent(r"^when(?:'s| is) (?:my |the )?next (oil change|tire rotation|service)$", r"^(?:what|which) (?:service|maintenance) is due$",
+        r"^is (?:any |my )?(?:service|maintenance|an oil change) due$", r"^(?:car )?(?:service|maintenance) status$")
+def service_due(m, text):
+    status = service_status()
+    if not status:
+        return "I don't know your service history yet. Say: I just got an oil change, after the next one."
+    want = m.group(1) if m.groups() and m.group(1) in ("oil change", "tire rotation") else None
+    lines = [service_line(*s) for s in status if not want or s[0] == want]
+    return " ".join(l for l in lines if l) or f"I don't have your {want} recorded yet."
+
+
+@intent(r"^how (?:many|far) (?:miles|kilometers) (?:have i|has the car|did i) (?:driven|drive|gone)(?: with you)?$",
+        r"^what(?:'s| is) (?:the |my )?(?:odometer|mileage)$")
+def odometer(m, text):
+    data = service_data()
+    km = odometer_km(data)
+    if km is None:
+        return "I need the car data connection for that."
+    return (f"The car is at about {miles(km)}." if "offset_km" in data else
+            f"You've driven {miles(km)} with me. Tell me the odometer, like: the car has 45,000 miles, and I'll track it.")
+
+
+def service_reminder():
+    """For the greeting: services due within 300 miles or 14 days."""
+    due = [s for s in service_status() if (s[1] is not None and s[1] < 300) or (s[2] is not None and s[2] < 14)]
+    return " ".join(service_line(*s) for s in due)
+
+
+@intent(r"^where(?:'s| is| did i (?:park|leave)) (?:my |the )?(?:car|truck)(?: parked)?$", r"^where did i park(?: the car)?$")
+def where_parked(m, text):
+    st = nav_call("/state")
+    if not st:
+        return "Navigation isn't running."
+    pos = st["gps"].get("fix") or st["gps"].get("last")
+    if not pos:
+        return "I don't know: the GPS hasn't had a fix yet."
+    near = nav_call(f"/nearby?lat={pos['lat']}&lon={pos['lon']}&limit=1") or {}
+    spot = near.get("results", [{}])[0] if near.get("results") else {}
+    when = time.strftime("%I:%M %p", time.localtime(pos["time"])).lstrip("0") if pos.get("time") else ""
+    Ctx.screen = {"name": "nav", "time": time.time(), "focus": {"lat": pos["lat"], "lon": pos["lon"], "label": "Parked here"}}
+    where = f"near {spot['name']}" + (f", {spot['area']}" if spot.get("area") else "") if spot else "where the map shows"
+    return f"The car is {where}" + (f", as of {when}." if when else ".") + " It's on the dashboard map."
+
+
+# Things to find nearby: what you say -> OpenStreetMap kinds in the offline places.
+NEARBY = {"gas station": ["fuel"], "gas": ["fuel"], "petrol station": ["fuel"], "fuel": ["fuel"],
+          "charging station": ["charging_station"], "charger": ["charging_station"], "ev charger": ["charging_station"],
+          "coffee": ["cafe"], "coffee shop": ["cafe"], "cafe": ["cafe"], "food": ["fast_food", "restaurant"],
+          "restaurant": ["restaurant"], "fast food": ["fast_food"], "parking": ["parking"], "parking lot": ["parking"],
+          "hospital": ["hospital"], "pharmacy": ["pharmacy"], "atm": ["atm"], "bank": ["bank"], "rest stop": ["rest_area"],
+          "restroom": ["toilets"], "bathroom": ["toilets"], "grocery store": ["supermarket"], "supermarket": ["supermarket"]}
+
+
+@intent(r"^(?:find|where(?:'s| is)|take me to|navigate to|i need)(?: me)? (?:a |an |the |some )?(?:nearest |closest |nearby )?(.+?)(?: nearby| near me| around here| close by)?$")
+def find_nearby(m, text):
+    what = m.group(1)
+    kinds = NEARBY.get(what) or NEARBY.get(what.rstrip("s"))
+    if not kinds:
+        return None
+    found = nav_call("/nearby?kinds=" + ",".join(kinds) + "&limit=1")
+    if found is None:
+        return "Navigation isn't running."
+    if "error" in found:
+        return "I don't know where we are yet: the GPS hasn't had a fix."
+    if not found["results"]:
+        return f"I couldn't find a {what} nearby on the offline map."
+    p = found["results"][0]
+    Ctx.suggestion = (time.time(), p)
+    if text.startswith(("take me", "navigate")):
+        return accept_suggestion(None, "yes")
+    away = say_distance_m(p["distance_m"])
+    return f"The closest {what} is {p['name']}" + (f" on {p['area']}" if p.get("area") else "") + f", {away} away. Want me to take you there?"
+
+
+def say_distance_m(m):
+    if imperial():
+        mi = m / 1609.344
+        return f"{mi:.1f} miles" if mi < 10 else f"{round(mi)} miles"
+    return f"{m / 1000:.1f} kilometers"
+
+
+@api.post("/announce/fuel")
+def announce_fuel(req):
+    """From jarvis-obd when the tank is low: say so, with the nearest gas station."""
+    pct = req.body.get("pct")
+    text = f"Fuel is down to {pct} percent."
+    found = nav_call("/nearby?kinds=fuel&limit=1") or {}
+    if found.get("results") and found["results"][0]["distance_m"] < 40000:
+        p = found["results"][0]
+        Ctx.suggestion = (time.time(), p)
+        text += f" The closest gas station is {p['name']}, {say_distance_m(p['distance_m'])} away. Say hey Jarvis, take me there."
+    with lock:
+        speak(text, wait=True)
+    history.appendleft({"time": time.time(), "text": "", "intent": "low_fuel", "reply": text, "source": "jarvis"})
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- YouTube
@@ -946,7 +1130,16 @@ def fuel(m, text):
 
 
 def nav_call(path, data=None):
-    return try_json(local_url("NAV_PORT", path), data, timeout=30)
+    """nav's answer, its error ({"error": ...}) when it refused, or None when it isn't running."""
+    try:
+        return http_json(local_url("NAV_PORT", path), data, timeout=30)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read())
+        except ValueError:
+            return {"error": str(e)}
+    except (OSError, ValueError):
+        return None
 
 
 def nav_start(place):
@@ -1218,11 +1411,8 @@ def normalize(text):
     return re.sub(r" please$", "", t).strip()
 
 
-def handle(text, do_speak=True):
-    Ctx.do_speak = do_speak
-    t = normalize(text)
-    if not t:
-        return {"intent": "empty", "reply": ""}
+def run_intents(t):
+    """The first command that matches and accepts t: (name, reply), or None."""
     for patterns, fn in INTENTS:
         for p in patterns:
             m = p.search(t)
@@ -1233,11 +1423,27 @@ def handle(text, do_speak=True):
             except Exception as e:
                 log.exception("intent %s failed", fn.__name__)
                 reply = f"Sorry, that didn't work: {e}"
-            if reply is None:
-                continue
+            if reply is not None:
+                return fn.__name__, reply
+    return None
+
+
+def handle(text, do_speak=True, alternatives=()):
+    """alternatives: other versions of what was heard (the second speech recognizer's); the first
+    version that's a command wins, and only if none is, the first goes to the AI."""
+    Ctx.do_speak = do_speak
+    t = normalize(text)
+    if not t:
+        return {"intent": "empty", "reply": ""}
+    for cand in [t] + [normalize(a) for a in alternatives if a]:
+        if not cand:
+            continue
+        found = run_intents(cand)
+        if found:
+            name, reply = found
             if do_speak and reply:
                 speak(reply, wait=True)
-            return {"intent": fn.__name__, "reply": reply}
+            return {"intent": name, "reply": reply, "heard": cand}
     # Nothing matched: it's a question for the LLM.
     if do_speak and llm.mode() != "off" and not llm.cloud_ready():
         speak("Let me think.")
@@ -1302,9 +1508,13 @@ def on_cancel(req):
 @api.post("/command")
 def on_command(req):
     text = str(req.body.get("text", ""))
+    alternatives = [str(a) for a in (req.body.get("alternatives") or [])][:3]
     with lock:
-        result = handle(text, req.body.get("speak", True))
-        resume_if_paused()
+        result = handle(text, req.body.get("speak", True), alternatives)
+        # Jarvis asked something back, or it's a conversation: the listener waits for an answer.
+        result["followup"] = bool(result["reply"]) and (result["reply"].rstrip().endswith("?") or result["intent"] == "question")
+        if not result["followup"]:
+            resume_if_paused()
     log.info("%r -> %s: %r", text, result["intent"], result["reply"])
     if result["intent"] == "question":
         try:
@@ -1327,8 +1537,8 @@ def state(req):
         playing = {"playing": False, "title": None}
     return {"history": list(history), "music": playing, "screen": Ctx.screen, "jellyfin_ready": jf.ready(),
             "timers": [{"label": l, "left_s": int(e - time.time())} for e, l, _ in Ctx.timers],
-            "llm": {"mode": llm.mode(), "local_model": setting("LOCAL_LLM_MODEL"),
-                    "cloud": bool(setting("CLOUD_LLM_API_KEY"))}}
+            "llm": {"mode": llm.mode(), "local_model": llm.local_model(), "cloud": bool(llm.cloud_key()),
+                    "cloud_model": setting("CLOUD_LLM_MODEL"), "online": online()}}
 
 
 # ---------------------------------------------------------------- greeting
@@ -1355,6 +1565,10 @@ def greeting_text():
     who = memory.name()
     parts = [(f"Good {part}" if part else "Hello") + (f", {who}." if who else ".")]
     parts.append(weather_heads_up())
+    try:
+        parts.append(service_reminder())
+    except Exception as e:
+        log.info("no service reminder: %s", e)
     todo = [f for f in memory.facts(20) if f["text"].lower().startswith("to ") and time.time() - f["created"] < 7 * 86400]
     if todo:
         parts.append("Don't forget " + " and ".join(memory.second_person(f["text"]) for f in todo[:2]) + ".")
@@ -1391,6 +1605,7 @@ def main():
     threading.Thread(target=greet, daemon=True).start()
     threading.Thread(target=save_positions, daemon=True).start()
     youtube.serve_relay()
+    llm.warm_up()
     log.info("ready")
     api.serve(setting("BRAIN_PORT"))
 

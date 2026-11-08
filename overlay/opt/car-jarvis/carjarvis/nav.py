@@ -182,6 +182,32 @@ class Places:
         return [place(r[0], r[1], r[2], r[3], r[4], "offline") for r in sorted(rows, key=score)[:limit]]
 
 
+    @classmethod
+    def nearby(cls, lat, lon, kinds=None, radius_m=15000, limit=5):
+        """Named places closest to a point (optionally only these kinds), nearest first."""
+        dlat = radius_m / 111000
+        dlon = dlat / max(0.2, math.cos(math.radians(lat)))
+        sql = "SELECT name, kind, area, lat, lon FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?"
+        args = [lat - dlat, lat + dlat, lon - dlon, lon + dlon]
+        if kinds:
+            sql += f" AND kind IN ({','.join('?' * len(kinds))})"
+            args += list(kinds)
+        else:
+            sql += " AND kind NOT IN ('road', 'address')"
+        try:
+            rows = cls.db().execute(sql, args).fetchall()
+        except sqlite3.Error as e:
+            log.warning("nearby search failed: %s", e)
+            return []
+        rows.sort(key=lambda r: distance_m(lat, lon, r[3], r[4]))
+        out = []
+        for r in rows[:limit]:
+            p = place(r[0], r[1], r[2], r[3], r[4], "offline")
+            p["distance_m"] = round(distance_m(lat, lon, r[3], r[4]))
+            out.append(p)
+        return out
+
+
 def place(name, kind, area, lat, lon, source):
     return {"name": name, "kind": kind.replace("_", " "), "area": area, "lat": lat, "lon": lon, "source": source}
 
@@ -460,6 +486,20 @@ def state():
 @api.get("/state")
 def get_state(req):
     return state()
+
+
+@api.get("/nearby")
+def get_nearby(req):
+    """?lat=&lon= (default: where the car is or was last) &kinds=fuel,cafe &limit=5"""
+    try:
+        pos = {"lat": float(req.query["lat"]), "lon": float(req.query["lon"])} if "lat" in req.query else (Gps.current() or Gps.last)
+    except ValueError:
+        return 400, {"error": "bad position"}
+    if not pos:
+        return 409, {"error": "no position yet: the GPS hasn't had a fix"}
+    kinds = [k for k in req.query.get("kinds", "").split(",") if k]
+    return {"near": {"lat": pos["lat"], "lon": pos["lon"]},
+            "results": Places.nearby(pos["lat"], pos["lon"], kinds, int(req.query.get("radius", 15000)), int(req.query.get("limit", 5)))}
 
 
 @api.get("/route")

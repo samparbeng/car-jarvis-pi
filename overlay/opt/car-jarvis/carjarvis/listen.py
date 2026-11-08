@@ -49,11 +49,17 @@ def make_detector():
     return wake.HeyJarvis(os.path.join(MODEL_DIR, "openwakeword")), float(setting("WAKE_THRESHOLD"))
 
 
-def send_command(text, status):
-    reply = try_json(local_url("BRAIN_PORT", "/command"), {"text": text, "source": "voice"}, timeout=180)
+followup = threading.Event()   # Jarvis asked something back: listen once more without the wake word
+
+
+def send_command(text, alternatives, status):
+    reply = try_json(local_url("BRAIN_PORT", "/command"),
+                     {"text": text, "alternatives": alternatives, "source": "voice"}, timeout=180)
     if reply is None:
         audio.play_pcm(audio.chime("error"), 22050)
     status.update(force=True, last_reply=(reply or {}).get("reply"))
+    if reply and reply.get("followup"):
+        followup.set()
 
 
 def car_mic():
@@ -72,7 +78,7 @@ def car_mic():
     return audio.arecord(device="jarvis_carmic")
 
 
-def listen_for_command(mic, first_chunk, status):
+def listen_for_command(mic, first_chunk, status, is_followup=False):
     """Streams mic audio to the STT service until it hears the end of a sentence."""
     car = car_mic()
     source = car or mic
@@ -84,7 +90,7 @@ def listen_for_command(mic, first_chunk, status):
         try_json(local_url("BRAIN_PORT", "/cancel"), {})
         audio.play_pcm(audio.chime("error"), 22050)
         return
-    if not car:
+    if not car and first_chunk is not None:
         session.feed(first_chunk.tobytes())
     start = time.monotonic()
     while not session.done.is_set() and time.monotonic() - start < COMMAND_MAX_SEC:
@@ -95,11 +101,14 @@ def listen_for_command(mic, first_chunk, status):
     if car:
         car.kill()  # ends the "call"; the car's radio comes back
     text = session.finish().strip()
+    alternatives = [session.text] if session.text and session.text != text else []
     status.update(force=True, state="idle", partial="", last_text=text)
     if text:
-        log.info("command: %r", text)
-        threading.Thread(target=send_command, args=(text, status), daemon=True).start()
+        log.info("command: %r%s", text, f" (or {alternatives[0]!r})" if alternatives else "")
+        threading.Thread(target=send_command, args=(text, alternatives, status), daemon=True).start()
     else:
+        if is_followup:
+            log.info("no answer to the follow-up")
         try_json(local_url("BRAIN_PORT", "/cancel"), {})
 
 
@@ -117,6 +126,16 @@ def run(detector, threshold, status):
             rms, peak = audio.level_db(chunk)
             score = detector.process(chunk)
             status.update(level_db=rms, peak_db=peak, score=round(score, 3))
+            if followup.is_set() and not audio.speaking():
+                # Jarvis just asked something: listen for the answer once, no wake word needed.
+                followup.clear()
+                log.info("listening for an answer")
+                threading.Thread(target=try_json, args=(local_url("BRAIN_PORT", "/wake"), {}),
+                                 kwargs={"timeout": 5}, daemon=True).start()
+                listen_for_command(mic, None, status, is_followup=True)
+                detector.reset()
+                cooldown_until = time.monotonic() + 1.0
+                continue
             if score < threshold or time.monotonic() < cooldown_until or audio.speaking():
                 continue
             log.info("wake word (score %.2f)", score)

@@ -58,6 +58,28 @@ def play_pcm(pcm, rate, channels=1, proc_holder=None):
     return p.returncode == 0
 
 
+def play_stream(chunks, rate, proc_holder=None):
+    """Like play_pcm, but plays each piece of audio as soon as it's made (a sentence at a time),
+    so a slow voice starts talking before the whole reply is ready."""
+    if FAKE:
+        return play_pcm(b"".join(chunks), rate)
+    p = subprocess.Popen(["aplay", "-q", "-D", OUT_DEV, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"],
+                         stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc_holder is not None:
+        proc_holder[0] = p
+    try:
+        for pcm in chunks:
+            if p.poll() is not None:
+                break     # stopped (/stop)
+            p.stdin.write(pcm)
+            p.stdin.flush()
+        p.stdin.close()
+    except BrokenPipeError:
+        pass
+    p.wait()
+    return p.returncode == 0
+
+
 def write_wav(path, pcm, rate, channels=1):
     with wave.open(path, "wb") as w:
         w.setnchannels(channels)

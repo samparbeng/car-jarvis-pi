@@ -23,6 +23,8 @@ There are two ways to install it. Both end with the same Pi, where every service
 - [Navigation and search](#navigation-and-search): offline maps, routes, USB GPS
 - [Dashboard themes and settings](#dashboard-themes-and-settings)
 - [YouTube](#youtube): search, channels, podcasts, your subscriptions; video only when parked
+- [Hearing, answers and voice](#hearing-answers-and-voice): Whisper, follow-ups, Claude, voices
+- [Car smarts](#car-smarts): service reminders, where you parked, gas and places nearby
 - [Jarvis remembers](#jarvis-remembers): your name, notes, places, usual trips, a greeting
 - [Second SD card: Automotive Grade Linux](#second-sd-card-automotive-grade-linux)
 - [Changing settings later](#changing-settings-later)
@@ -340,6 +342,23 @@ docker run --rm -v "${PWD}/nav:/nav:ro" -v "${PWD}/work/nav-data:/out" debian:tr
 ```
 
 Set `NAV_REGIONS` (Geofabrik paths) and `NAV_BBOX` on that `docker run` for other areas. `test/test_nav.py` drives the real service over the data with a simulated GPS.
+
+## Hearing, answers and voice
+
+- **Hearing:** two speech recognizers listen to each command. Vosk follows along as you talk and notices when you stop; then Whisper (tiny.en, about a second on the Pi 5) transcribes the whole thing far more accurately. Whichever version is a real command wins, so "YouTube", names and places come out right.
+- **Follow-ups:** when Jarvis asks something back ("Want me to take you there?") or after an AI answer, it listens once more without "Hey Jarvis", after a chime.
+- **Answers:** with internet and a Claude API key (Settings, Answers; get one at console.anthropic.com, about a cent a day), open questions go to Claude. Otherwise the Pi answers with its own model: Smarter (Qwen 2.5 3B, a few seconds) or Faster (1.5B). The AI is told the time and date, what you've asked it to remember, and the recent conversation.
+- **Voice:** Settings, Voice: Alan (UK, the original), Northern English, and the natural-sounding Ryan (US), Lessac (US) and Cori (UK), at normal or a slightly faster pace. "Hear it" tries the choice. Jarvis starts talking after the first sentence is ready.
+
+## Car smarts
+
+Jarvis can't read the odometer, so it adds up the trips the OBD adapter logs.
+
+- "The car has 45,000 miles" sets the count; "what's the mileage" reads it.
+- "I just got an oil change" (or "I had the tires rotated", "I changed the air filter") records the service. "When is my next oil change" answers from the intervals: oil 5,000 miles or six months, tire rotation 7,500 miles, air filter 15,000 miles. The greeting mentions anything due within 300 miles or two weeks.
+- "Where did I park" says where the car was last (with the GPS) and shows it on the dashboard map.
+- "Find the nearest gas station" (or coffee, food, restaurant, parking, charging station, hospital, pharmacy, ATM, grocery store, restroom), then "yes" or "take me there". From the offline map, so it works without internet.
+- Low fuel: below 15 percent (`LOW_FUEL_PCT`) while driving, Jarvis says so, at most every half hour, with the closest gas station.
 
 ## YouTube
 

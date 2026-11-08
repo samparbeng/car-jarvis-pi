@@ -16,6 +16,7 @@ GET  /state          live data, connection status, current and last trip
 GET  /dtc            read trouble codes (mode 03)
 POST /clear          clear trouble codes (mode 04): {"confirm": true}
 GET  /trips          recent trips
+GET  /total          distance driven while Car Jarvis was listening (all trips plus this one)
 
 Set OBD_SIM=1 to run against a built-in simulated car (for testing).
 """
@@ -27,7 +28,7 @@ import time
 import urllib.request
 
 from . import elm327, kuksa
-from .common import STATE_DIR, Api, get_logger, online, setting, speak
+from .common import STATE_DIR, Api, get_logger, local_url, online, setting, speak, try_json
 
 log = get_logger("obd")
 api = Api()
@@ -302,6 +303,11 @@ def check_warnings(d):
     c, v, rpm = d.get("coolant_c"), d.get("battery_v"), d.get("rpm") or 0
     if c is not None and c >= hot:
         warn("hot", f"Warning: the engine is at {temp_words(c)}. Pull over safely and let it cool down.", every=120)
+    f = d.get("fuel_pct")
+    if f is not None and rpm > 0 and f < float(setting("LOW_FUEL_PCT") or 15) and time.time() - CAR.warned.get("fuel", 0) > 1800:
+        # The brain says it, with the nearest gas station when it knows where the car is.
+        CAR.warned["fuel"] = time.time()
+        try_json(local_url("BRAIN_PORT", "/announce/fuel"), {"pct": round(f)}, timeout=30)
     if v is not None:
         if rpm > 400 and v < float(setting("OBD_LOW_CHARGING_V") or 12.8):
             warn("charge", f"Warning: battery voltage is {v} volts with the engine running. The charging system may be failing.")
@@ -439,6 +445,14 @@ def clear(req):
 @api.get("/trips")
 def trips(req):
     return {"trips": recent_trips(int(req.query.get("n", 10)))}
+
+
+@api.get("/total")
+def total(req):
+    con = db()
+    km = con.execute("SELECT COALESCE(SUM(distance_km), 0) FROM trips").fetchone()[0]
+    con.close()
+    return {"km": round(km + (CAR.trip["distance_km"] if CAR.trip else 0), 2)}
 
 
 def main():

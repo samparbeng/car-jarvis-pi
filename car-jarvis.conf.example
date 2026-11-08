@@ -92,7 +92,7 @@ VOLUME=70
 # auto:  cloud when online and a key is set, otherwise local
 LLM=auto
 # Local model (downloaded by setup, ~1 GB). Faster but simpler: qwen2.5:0.5b
-LOCAL_LLM_MODEL=qwen2.5:1.5b
+LOCAL_LLM_MODEL=qwen2.5:3b
 # Cloud AI (optional). anthropic, or openai for any OpenAI-compatible API (set CLOUD_LLM_URL).
 CLOUD_LLM_PROVIDER=anthropic
 CLOUD_LLM_MODEL=claude-haiku-5-5
