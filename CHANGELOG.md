@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1 — 2026-11-08
+
+### Fixed
+- The Music screen labels a disconnected output as waiting instead of claiming audio is playing on it. Connected Bluetooth output also shows its saved device name.
+
 ## 1.7.0 — 2026-11-08
 
 ### Added

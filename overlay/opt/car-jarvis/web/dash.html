@@ -1344,7 +1344,7 @@ async function slow() {
   try { const response = await fetch("/api/status", {cache:"no-store"}); replied = true; if (!response.ok) throw new Error("Status unavailable"); s = await response.json(); } catch (e) { diagnosticsUnavailable(replied); return; }
   renderVoiceDiagnostics(s);
   const o = s.output;
-  $("outName").textContent = o ? "Playing on " + o.output : "Audio output service down";
+  $("outName").textContent = !o ? "Audio output service down" : o.device ? "Audio output: " + o.output + (o.output === "Bluetooth" && s.bluetooth?.name ? " · " + s.bluetooth.name : "") : "Waiting for audio output · " + o.output;
   put("output", o ? esc(o.output) : "");
   if (o && !volDragging && Date.now() > volHold) showVol(o.volume);
 
