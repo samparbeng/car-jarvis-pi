@@ -1,0 +1,95 @@
+/* Obsidian Glass: the approved concept, implemented as working UI graphics. */
+:root[data-theme="cockpit"]{--bg:#03090d;--card:#08151c;--card2:#0c1b23;--ink:232 249 255;--text:#effaff;--muted:#a7c2ce;--soft:#cadde5;--accent:#8e9cff;--on-accent:#06131a;--amb:103 219 243;--line:#8593ff25;--edge:#8593ff45;--edgeTop:#d7f8ff66;--glass:linear-gradient(145deg,#3e627048 0%,#10212c38 22%,#061018d9 56%,#132f3b72 100%);--radius:26px;--shadow:0 18px 42px #0008,inset 0 1px 0 #e3faff33}
+
+.themeBtn[data-theme="cockpit"] .themePreview::after{content:"";position:absolute;inset:0;background:url("/vendor/midnight-cockpit-preview-v1.png") center/cover no-repeat;pointer-events:none}
+:root[data-theme="cockpit"] html{background:radial-gradient(ellipse at 40% -10%,#0f3540a0,transparent 55%),radial-gradient(ellipse at 90% 100%,#24202c60,transparent 60%),#03090d}
+:root[data-theme="cockpit"] .card,:root[data-theme="cockpit"] .hmusic,:root[data-theme="cockpit"] .hjarvis,:root[data-theme="cockpit"] .hcenter,:root[data-theme="cockpit"] nav{background:var(--glass),#051017d9;border:1px solid var(--edge);box-shadow:var(--shadow);backdrop-filter:blur(12px) saturate(125%);-webkit-backdrop-filter:blur(12px) saturate(125%)}
+:root[data-theme="cockpit"] nav{border-radius:28px}:root[data-theme="cockpit"] nav a{border-radius:18px}:root[data-theme="cockpit"] nav a.on{background:linear-gradient(145deg,#922c3e99,#310b1680);box-shadow:inset 0 1px 0 #ff637f77,0 0 18px #ee254018;color:#fff}
+:root[data-theme="cockpit"] .obsidianBrand{display:flex;align-items:center;gap:12px;white-space:nowrap}:root[data-theme="cockpit"] .obsidianBrand img{width:54px;height:42px;object-fit:contain}:root[data-theme="cockpit"] .obsidianBrand>span{font-size:20px;letter-spacing:.22em;font-weight:450}:root[data-theme="cockpit"] .obsidianBrand small{display:block;font-size:9px;letter-spacing:.15em;color:var(--muted);margin-top:5px}:root[data-theme="cockpit"] header .headLeft{flex:1}:root[data-theme="cockpit"] .when{margin-left:auto;gap:10px}:root[data-theme="cockpit"] #date{font-size:12px}:root[data-theme="cockpit"] .pill{font-size:10px;padding:6px 9px;background:#07151bd9}
+:root[data-theme="cockpit"] .obsidianDialFace{display:block}:root[data-theme="cockpit"] .track{stroke:#81adbf24}:root[data-theme="cockpit"] .speedArc{filter:drop-shadow(0 0 2px #8593ff75)}:root[data-theme="cockpit"] .speedNeedle path{fill:#e4fcff}:root[data-theme="cockpit"] .tick.major{stroke:#e4faff}:root[data-theme="cockpit"] .tick{stroke:#9bd1e488}:root[data-theme="cockpit"] .dial [data-v="speed"],:root[data-theme="cockpit"] .dial [data-v="tachRpm"]{font-weight:400;fill:#f1fdff}
+:root[data-theme="cockpit"] .cx5Hero .model{display:none}:root[data-theme="cockpit"] .hcenter{position:relative;overflow:hidden}:root[data-theme="cockpit"] .obsidianHalo{display:block;position:absolute;pointer-events:none;width:90%;aspect-ratio:1;left:5%;bottom:13%;border:1px solid #8593ff25;border-radius:50%;box-shadow:inset 0 -1px 0 #a170ff55,0 1px 0 #a170ff44}:root[data-theme="cockpit"] .obsidianHalo::after{content:"";position:absolute;inset:10%;border:1px solid #8593ff12;border-radius:50%}:root[data-theme="cockpit"] .cx5VehicleStage{width:100%;position:relative;z-index:1}:root[data-theme="cockpit"] .cx5Views{gap:6px;margin:5px 0}:root[data-theme="cockpit"] .cx5Views button{font-size:10px;min-width:74px;min-height:36px;padding:0 8px;border-radius:12px}:root[data-theme="cockpit"] .cx5LightingControls{gap:5px;padding:0 4px 6px}:root[data-theme="cockpit"] .cx5LightingControls label{font-size:9px}:root[data-theme="cockpit"] #cx5LightMode{font-size:10px;min-height:36px;max-width:110px}:root[data-theme="cockpit"] .cx5LightPreview{font-size:10px;min-height:36px}
+:root[data-theme="cockpit"] .hjarvis .bigOrb,:root[data-theme="cockpit"] .hjarvis .hhey{display:none}:root[data-theme="cockpit"] .hjarvis::before{content:"JARVIS";color:var(--text);font-size:13px;letter-spacing:.25em;border-left:2px solid #a170ff;padding-left:12px;margin-bottom:12px}:root[data-theme="cockpit"] .cx5Wave{height:56px;width:100%;justify-content:center;gap:7px;margin:8px 0 18px}:root[data-theme="cockpit"] .cx5Wave i{opacity:.85;width:3px;box-shadow:0 0 9px #8593ff55}:root[data-theme="cockpit"] #hGreet{text-align:center;font-weight:350;font-size:clamp(20px,2.5vw,32px)}:root[data-theme="cockpit"] #lastReply{text-align:center;font-size:12px;max-height:3em}
+:root[data-theme="cockpit"] .hmusic .art{background:radial-gradient(ellipse at 10% 80%,#d6304b55,transparent 65%),repeating-linear-gradient(155deg,#c4f7ff19 0 1px,transparent 1px 8px),linear-gradient(145deg,#183744,#050b12);border:1px solid #c0f4ff33}:root[data-theme="cockpit"] .hmusic .art svg{opacity:.5}:root[data-theme="cockpit"] .hmusic .ctl{justify-content:space-between;gap:6px}:root[data-theme="cockpit"] .hmusic .hplay{background:radial-gradient(circle at 30% 20%,#3e6774,#07151e 75%);color:#e5fbff;border:1px solid #8593ffaa;box-shadow:0 0 18px #8593ff22,inset 0 1px 0 #d7faff77}
+:root[data-theme="cockpit"] #home .hmusic,:root[data-theme="cockpit"] #home .hjarvis,:root[data-theme="cockpit"] #home .cx5HomeDial{position:relative;overflow:hidden}:root[data-theme="cockpit"] #home .hmusic::after,:root[data-theme="cockpit"] #home .hjarvis::after,:root[data-theme="cockpit"] #home .cx5HomeDial::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(145deg,transparent 0 12%,#d9f9ff08 12.2%,transparent 35%,transparent 75%,#9eeeff06 100%)}
+@media(min-width:861px){
+ :root[data-theme="cockpit"] #home{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"gauge vehicle music" "gauge vehicle voice" "footer footer footer";gap:16px;padding:12px 18px 16px}
+ :root[data-theme="cockpit"] #home .hleft{display:contents}
+ :root[data-theme="cockpit"] #home .cx5HomeDial{grid-area:gauge;height:100%!important;min-height:0;padding:16px 10px;border:1px solid var(--edge);border-radius:26px;background:var(--glass),#06121bd9;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
+ :root[data-theme="cockpit"] #home .cx5HomeDial .dialSlot,:root[data-theme="cockpit"] #home .cx5HomeDial .tachSlot{width:100%;height:auto;max-height:100%;aspect-ratio:200/204}
+ :root[data-theme="cockpit"] #home .hspeedRow{display:none}
+ :root[data-theme="cockpit"] #home .hcenter{grid-area:vehicle;padding:10px;gap:8px;align-self:stretch;min-height:0}
+ :root[data-theme="cockpit"] #home .hmusic{grid-area:music;max-width:none;width:100%;height:100%;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;border-radius:26px}
+ :root[data-theme="cockpit"] #home .hmusic .art{width:76px;height:76px}:root[data-theme="cockpit"] #home .hmusic .title{font-size:clamp(17px,1.8vw,25px)}
+ :root[data-theme="cockpit"] #home .hjarvis{grid-area:voice;justify-content:center;padding:20px;gap:6px;border-radius:26px}
+ :root[data-theme="cockpit"] #home .hbar{grid-area:footer;display:block;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
+ :root[data-theme="cockpit"] .hbar .hside,:root[data-theme="cockpit"] .homeEconomy{display:none}
+ :root[data-theme="cockpit"] .htabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:0}
+ :root[data-theme="cockpit"] .htabs>div{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;gap:10px;padding:16px 18px;border:1px solid var(--edge);border-radius:24px;background:var(--glass),#06141bd9;box-shadow:var(--shadow);min-width:0}
+ :root[data-theme="cockpit"] .htabs>div.homeEconomy{display:none}
+ :root[data-theme="cockpit"] .htabs .k{display:flex;align-items:center;gap:9px;letter-spacing:.07em;font-size:10px;color:#d2e9f2}
+ :root[data-theme="cockpit"] .htabs .k svg{display:block;width:22px;height:22px;flex:none}
+ :root[data-theme="cockpit"] .htabs .val{font-size:clamp(20px,2.5vw,32px);font-weight:450;min-width:0}
+ :root[data-theme="cockpit"] .htabs .unit{font-size:.6em}
+ :root[data-theme="cockpit"] .obsidianMeter{display:block;grid-column:1/-1;height:5px;border-radius:8px;background:#c1eeff1a;overflow:hidden}
+ :root[data-theme="cockpit"] .obsidianMeter i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#3a8f9d,#b6f7ff);box-shadow:0 0 8px #8593ff66;transition:width .4s ease-out}
+ :root[data-theme="cockpit"] body[data-home-focus="music"] #home{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr)}
+ :root[data-theme="cockpit"] body[data-layout="drive"] #home .cx5HomeDial{height:100%!important}
+}
+@media(max-width:1100px){:root[data-theme="cockpit"] .obsidianBrand small{display:none}:root[data-theme="cockpit"] .obsidianBrand>span{font-size:16px}:root[data-theme="cockpit"] .obsidianBrand img{width:40px}:root[data-theme="cockpit"] #date{display:none}:root[data-theme="cockpit"] .htabs .k svg{width:17px;height:17px}}
+@media(max-width:860px){:root[data-theme="cockpit"] .obsidianBrand{display:none}:root[data-theme="cockpit"] .obsidianFuel{display:none}:root[data-theme="cockpit"] .obsidianHalo{display:none}:root[data-theme="cockpit"] .when{margin:0}:root[data-theme="cockpit"] .cx5HomeDial{height:200px}:root[data-theme="cockpit"] .hmusic{min-height:165px}}
+@media(prefers-reduced-motion:reduce){:root[data-theme="cockpit"] .obsidianMeter i{transition:none}}
+
+.cockpitNav{display:none}
+:root[data-theme="cockpit"]{--bg:#090c16;--card:#121727;--accent:#899dff;--amb:117 123 255;--edge:#a8b5ff2b;--glass:linear-gradient(145deg,#424b6a28,#151927d9 60%,#26203c88);--muted:#aeb7d1}
+:root[data-theme="cockpit"] nav a.on{background:linear-gradient(145deg,#5976caaa,#5240a477)}
+:root[data-theme="cockpit"] .obsidianDialFace{display:none}
+:root[data-theme="cockpit"] .obsidianHalo{display:none}
+:root[data-theme="cockpit"] .hmusic .art{background:radial-gradient(ellipse at 20% 80%,#b352ff,transparent 65%),linear-gradient(145deg,#125cff,#171534)}
+:root[data-theme="cockpit"] .obsidianMeter i{background:linear-gradient(90deg,#4596ff,#a66cff)}
+:root[data-theme="cockpit"] .obsidianMeter{height:9px;mask-image:repeating-linear-gradient(90deg,#000 0 12px,transparent 12px 16px)}
+:root[data-theme="cockpit"] .hjarvis::before{border-color:#a170ff}
+:root[data-theme="cockpit"] .cx5Wave i{background:linear-gradient(#ab7fff,#449cff);box-shadow:0 0 12px #7a70ff55}
+:root[data-theme="cockpit"] #home .hcenter{padding:0;overflow:hidden}
+:root[data-theme="cockpit"] #home .cx5Hero,:root[data-theme="cockpit"] #home .plate{display:none}
+:root[data-theme="cockpit"] .cockpitNav{display:flex;flex-direction:column;width:100%;height:100%;min-height:180px;position:relative;padding:20px;background:radial-gradient(ellipse at 75% 80%,#4442a127,transparent 70%),#111725}
+:root[data-theme="cockpit"] .cockpitNavTitle{font-size:22px;z-index:1}
+:root[data-theme="cockpit"] .cockpitNav svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+:root[data-theme="cockpit"] .cockpitNavAction{margin-top:auto;z-index:1;color:#cbd4ef;font-size:14px;background:#101526b8;padding:12px;border-radius:14px;display:flex;justify-content:space-between}
+@media(min-width:861px){
+:root[data-theme="cockpit"] #home{grid-template-columns:minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"gauge vehicle vehicle" "gauge music voice" "footer footer footer"}
+:root[data-theme="cockpit"] #home .cx5HomeDial{background:linear-gradient(#080e1b0a,#080e1b00),url('/vendor/cx5-rear-road-v1.png') center/cover no-repeat,#111725;align-items:flex-start;padding:0;isolation:isolate}
+:root[data-theme="cockpit"] #home .cx5HomeDial .dialSlot,:root[data-theme="cockpit"] #home .cx5HomeDial .tachSlot{width:74%;height:53%;aspect-ratio:auto;z-index:1}
+:root[data-theme="cockpit"] #home .cx5HomeDial .dial{height:100%;width:100%}
+:root[data-theme="cockpit"] #home .cx5HomeDial .dial .track{stroke:#97a7ff22}
+:root[data-theme="cockpit"] body.homeMap #home .hcenter{align-self:stretch;background:var(--glass)}
+:root[data-theme="cockpit"] #home .hmusic{padding:18px;gap:8px}
+}
+@media(max-width:860px){:root[data-theme="cockpit"] #home .hcenter{display:block;order:0}:root[data-theme="cockpit"] .cockpitNav{min-height:180px}:root[data-theme="cockpit"] .obsidianBrand{display:none}}
+
+/* Midnight Cockpit 2: live instrument details and restrained light. */
+.cockpitFocus,.cockpitMiniDial{display:none}
+:root[data-theme="cockpit"] nav a.on::before{background:#9d7aff}
+:root[data-theme="cockpit"] .rpmArc{stroke:#a77bff}
+:root[data-theme="cockpit"] .speedArc,:root[data-theme="cockpit"] .tachArc{filter:drop-shadow(0 0 3px #8f87ff88)}
+:root[data-theme="cockpit"] .cockpitFocus{display:flex;position:absolute;top:12px;left:12px;z-index:3;gap:4px;padding:3px;background:#0c1224aa;border:1px solid #9b9fff33;border-radius:24px}
+:root[data-theme="cockpit"] .cockpitFocus button{border:0;border-radius:20px;padding:7px 12px;min-height:36px;background:transparent;font-size:11px;color:#acb7d8}
+:root[data-theme="cockpit"][data-gauge-focus="speed"] .cockpitFocus [data-focus="speed"],:root[data-theme="cockpit"][data-gauge-focus="rpm"] .cockpitFocus [data-focus="rpm"]{background:linear-gradient(135deg,#3d65a9,#634194);color:#fff}
+:root[data-theme="cockpit"] #home .cx5HomeDial::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 20% 100%,#297fff15,transparent 50%),radial-gradient(ellipse at 90% 100%,#b253ff15,transparent 55%);z-index:0}
+:root[data-theme="cockpit"] .hjarvis{transition:border-color .3s,box-shadow .3s}
+:root[data-theme="cockpit"] body.listening .hjarvis{border-color:#ad8affaa;box-shadow:0 0 24px #8660ff22,inset 0 0 35px #5d6fff12}
+:root[data-theme="cockpit"] body.listening .cx5Wave i{animation:cockpitVoice .65s var(--delay) ease-in-out infinite;transform-origin:center}
+@keyframes cockpitVoice{0%,100%{transform:scaleY(.5);opacity:.6}50%{transform:scaleY(calc(.7 + var(--cockpit-input,.4)));opacity:1}}
+@keyframes cockpitEntry{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){:root[data-theme="cockpit"] #home.on>.hcenter,:root[data-theme="cockpit"] #home.on>.hjarvis{animation:cockpitEntry .45s ease-out both}}
+@media(min-width:861px){
+:root[data-theme="cockpit"] #home .cx5HomeDial .dialSlot,:root[data-theme="cockpit"] #home .cx5HomeDial .tachSlot{margin-top:18px;height:49%}
+:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial){grid-template-columns:86px 1fr;column-gap:12px;position:relative;padding-left:114px;min-height:92px}
+:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial) .k,:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial) .val{grid-column:1/-1}
+:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial) .k{font-size:10px}
+:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial) .val{font-size:25px}
+:root[data-theme="cockpit"] .cockpitMiniDial{display:block;position:absolute;left:12px;top:50%;transform:translateY(-50%);width:90px;height:60px;color:#9b8bff;overflow:visible}
+:root[data-theme="cockpit"] .cockpitMiniDial path[id]{transition:stroke-dasharray .4s ease-out,opacity .2s;filter:drop-shadow(0 0 3px #876aff66)}
+:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial) .obsidianMeter{display:none}
+}
+@media(max-width:1100px) and (min-width:861px){:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial){padding-left:72px}:root[data-theme="cockpit"] .cockpitMiniDial{width:55px;left:8px}:root[data-theme="cockpit"] .htabs>div:has(.cockpitMiniDial) .val{font-size:21px}}
+@media(prefers-reduced-motion:reduce){:root[data-theme="cockpit"] .cx5Wave i,:root[data-theme="cockpit"] #home.on>*{animation:none!important}:root[data-theme="cockpit"] .cockpitMiniDial path[id],:root[data-theme="cockpit"] .hjarvis{transition:none}}

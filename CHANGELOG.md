@@ -1,0 +1,26 @@
+# Changelog
+
+## 1.6.0 — 2026-11-08
+
+### Added
+- Selectable Obsidian Glass and Midnight Cockpit themes, rear-view white CX-5 artwork, live instrument details, home Speed/RPM controls and microphone-responsive listening visuals.
+- Persistent audio output selection: automatic, USB device, Bluetooth car audio or system configuration.
+- Tablet Bluetooth audio discovery and pairing, including numeric-code confirmation and PIN/passkey entry.
+- Live Bluetooth device names, Connected badges and a separate Active audio output indicator.
+- Jellyfin browsing from the home music card: artists, albums, songs and playlists, search, pagination, artist/album playback, cover art and current artist details.
+- Regression tests for audio selection, pairing, connection identity and library browsing.
+
+### Fixed
+- Failed Bluetooth pairing no longer replaces the remembered car audio device.
+- Device badges use current BlueZ state rather than scan-time connection flags.
+- Jellyfin playback errors are reported in the browser; library API responses omit credentials and stream URLs.
+
+### Scope and validation
+- The rejected procedural 360-degree car viewport is excluded.
+- Independent pending AGL/image/SD-backup edits are excluded.
+- Local Python and browser tests pass. Live Pi checks cover theme persistence, output preferences, Bluetooth discovery/identity, Jellyfin artists/albums/tracks, search and cover art.
+- Mazda Bluetooth pairing/playback and in-car hardware behavior still require testing in the car. No exact CX-5 3D asset is included.
+
+## 1.5.0
+
+Existing release commit: `700d861` — CX-5 Glass theme, Drive/Park layouts, trip history and safer updates. Earlier release history remains in Git tags and commits.

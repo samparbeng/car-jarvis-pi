@@ -14,7 +14,7 @@ import urllib.parse
 
 import numpy as np
 
-from . import audio, llm, memory, stt, system, youtube, history_store
+from . import music_library, bluetooth_audio, audio, llm, memory, stt, system, youtube, history_store
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
                      speak, try_json, version, write_json_atomic)
 
@@ -46,7 +46,7 @@ api.get("/")(page("index.html"))
 api.get("/dash")(page("dash.html"))  # the tablet dashboard
 
 
-TYPES = {".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
+TYPES = {".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
          ".png": "image/png", ".pmtiles": "application/octet-stream", ".woff2": "font/woff2", ".txt": "text/plain"}
 
 
@@ -148,7 +148,7 @@ def nav_stop(req):
 
 
 PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
-PREFS = {"layout": ("auto", "drive", "park"), "appearance": ("manual", "auto"), "homeFocus": ("vehicle", "music", "map"), "density": ("comfortable", "compact"), "history": ("on", "off"), "theme": ("graphite", "midnight", "canyon", "daylight", "glass"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
+PREFS = {"layout": ("auto", "drive", "park"), "appearance": ("manual", "auto"), "homeFocus": ("vehicle", "music", "map"), "density": ("comfortable", "compact"), "history": ("on", "off"), "theme": ("graphite", "midnight", "canyon", "daylight", "glass", "obsidian", "cockpit"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
          "greeting": ("on", "off"), "memory": ("on", "off"), "ai": ("smart", "fast"),
          "voice": ("alan", "northern", "ryan", "lessac", "cori"), "pace": ("normal", "faster")}
 
@@ -258,10 +258,49 @@ def youtube_signin(req):
     return youtube.account()
 
 
+music_library_view = music_library.Library()
+
+
+@api.get("/api/music/library")
+def music_library_browse(req):
+    try:
+        return music_library_view.browse(req.query)
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    except Exception:
+        return 503, {"error": "Cannot reach the Jellyfin music library. Check that Jellyfin is running."}
+
+
+@api.get("/api/music/now")
+def music_library_now(req):
+    try:
+        return music_library_view.now()
+    except Exception:
+        return {"item": None}
+
+
+@api.get("/api/music/art")
+def music_library_art(req):
+    try:
+        data, content_type = music_library_view.artwork(req.query.get("id", ""))
+        req.send(200, data, content_type)
+    except Exception:
+        req.send(404, b"", "text/plain")
+
+
 @api.post("/api/music/play")
 def music_play(req):
-    out = try_json(local_url("BRAIN_PORT", "/music/play"), req.body, timeout=15)
-    return out if out is not None else (503, {"error": "the assistant service isn't running"})
+    if req.body.get("type") not in ("Audio", "MusicAlbum", "MusicArtist", "Playlist") or not music_library.ID.fullmatch(str(req.body.get("id", ""))):
+        return 400, {"error": "Choose a valid library artist, album, playlist or song"}
+    try:
+        return http_json(local_url("BRAIN_PORT", "/music/play"), req.body, timeout=30)
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read())
+        except ValueError:
+            return e.code, {"error": "Could not play this selection"}
+    except OSError:
+        return 503, {"error": "The music player is unavailable"}
 
 
 @api.get("/api/car")
@@ -323,7 +362,7 @@ def status(req):
         "output": try_json(local_url("OUTPUT_PORT", "/state"), timeout=3),
         "brain": try_json(local_url("BRAIN_PORT", "/state"), timeout=5),
         "tts": try_json(local_url("TTS_PORT", "/health"), timeout=3),
-        "bluetooth": {"device": bt_device(), "connected": bt_connected(bt_device())},
+        "bluetooth": bluetooth_audio.identity(bluetooth_audio.live_devices(), bt_device()),
         "settings": {k: setting(k) for k in ("WAKE_WORD", "AUDIO_OUTPUT", "USB_SPEAKER", "MIC_DEVICE", "LLM",
                                              "LOCAL_LLM_MODEL", "ASSISTANT_NAME")},
         "jellyfin_url": f"http://{req.headers.get('Host', '').split(':')[0] or 'car-jarvis.local'}:8096",
@@ -393,6 +432,65 @@ def logs(req):
     return {"log": system.run("journalctl", "-u", name, "-n", "80", "--no-pager", "-o", "short-iso", timeout=15)}
 
 
+# Output selection is saved by jarvis-output, separately from mic/system config.
+@api.get("/api/audio/outputs")
+def audio_outputs(req):
+    out = try_json(local_url("OUTPUT_PORT", "/options"), timeout=5)
+    if out is None:
+        return 503, {"error": "Audio output service is unavailable"}
+    out["bluetooth"] = bluetooth_audio.identity(bluetooth_audio.live_devices(), bt_device(), out.get("state", {}).get("device") or "")
+    return out
+
+
+@api.post("/api/audio/output")
+def audio_output(req):
+    try:
+        return http_json(local_url("OUTPUT_PORT", "/select"), req.body, timeout=5)
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+    except (OSError, ValueError):
+        return 503, {"error": "Audio output service is unavailable"}
+
+
+def remember_audio_device(mac):
+    temp = BT_FILE + ".new"
+    with open(temp, "w") as f:
+        f.write(mac + "\n")
+    os.replace(temp, BT_FILE)
+    try_json(local_url("OUTPUT_PORT", "/reselect"), {})
+
+
+audio_pairing = bluetooth_audio.Pairing(remember_audio_device)
+
+
+@api.get("/api/audio/bluetooth")
+def audio_bluetooth(req):
+    result = audio_pairing.state()
+    live = bluetooth_audio.identity(bluetooth_audio.live_devices(), bt_device())
+    known = {d["mac"]: dict(d, connected=False) for d in result.get("devices", [])}
+    for device in live["devices"]:
+        known[device["mac"]] = device
+    result["devices"] = list(known.values())
+    result["live_available"] = live["available"]
+    return result
+
+
+@api.post("/api/audio/bluetooth")
+def audio_bluetooth_action(req):
+    action = req.body.get("action")
+    try:
+        if action == "answer":
+            if not isinstance(req.body.get("accept"), bool):
+                raise ValueError("Accept must be true or false")
+            audio_pairing.answer(req.body.get("id"), req.body["accept"], str(req.body.get("value", "")))
+            return audio_pairing.state()
+        return audio_pairing.start(action, req.body.get("mac", ""))
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    except RuntimeError as e:
+        return 409, {"error": str(e)}
+
+
 # ---------------------------------------------------------------- bluetooth
 def bt_device():
     try:
@@ -427,10 +525,10 @@ def bt_connect(req):
     for args in (["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac], ["trust", mac],
                  ["--timeout", "15", "connect", mac]):
         steps.append(system.run("bluetoothctl", *args, timeout=40).strip()[-300:])
-    with open(BT_FILE, "w") as f:
-        f.write(mac + "\n")
-    try_json(local_url("OUTPUT_PORT", "/reselect"), {})
-    return {"connected": bt_connected(mac), "log": steps}
+    connected = bt_connected(mac)
+    if connected:
+        remember_audio_device(mac)
+    return {"connected": connected, "log": steps}
 
 
 @api.post("/api/bt/forget")

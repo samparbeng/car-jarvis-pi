@@ -457,11 +457,14 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 
 ## Versions and updates
 
-Each release has a number in `overlay/opt/car-jarvis/VERSION` and a matching git tag (`v1.0.0`, ...). Releases are committed and pushed to GitHub, so any change can be looked at or undone.
+Current release: **1.6.0**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
 
-- **On the Pi:** Settings on the dashboard shows the release and the commit it was installed from (`/opt/car-jarvis/VERSION` and `BUILD`). "With changes not yet committed" means it was installed from a PC with edits that aren't in git.
-- **A new release:** raise the number in `VERSION` (1.0.0 to 1.1.0 for new features, 1.0.1 for fixes), commit, then `git tag v1.1.0` and `git push --tags`.
-- **Going back:** `.\update-pi.ps1 -Rollback` restores the code the Pi ran before (see below). For an older release: `git checkout v1.4.0`, run `.\update-pi.ps1`, then `git checkout main` to return.
+Each release has a number in `overlay/opt/car-jarvis/VERSION`, a scoped Git commit and a matching tag (`v1.6.0`, ...). Pi deployments also have timestamped rollback snapshots. A local commit/tag does not imply it has been pushed to GitHub.
+
+- **On the Pi:** Settings shows the installed version and commit from `/opt/car-jarvis/VERSION` and `BUILD`. The build metadata should identify the app code actually deployed.
+- **For each completed change:** update `CHANGELOG.md`, bump the patch version for fixes or the minor version for new features, run relevant checks, then commit the scoped code, assets, tests and documentation together. Keep unrelated pending work out of the release. Tag the release after committing; publish to the remote when requested.
+- **Secrets:** never stage `car-jarvis.conf`, credentials, generated images of SD cards, cookies, private runtime state or `BUILD`. Review the staged diff before committing.
+- **Going back:** `.\update-pi.ps1 -Rollback` restores the previous Pi code snapshot. For a Git release, check out its tag, deploy the code, then return to the working branch. Current runtime configuration and databases are preserved during code rollback.
 
 ### Updating the Pi safely
 

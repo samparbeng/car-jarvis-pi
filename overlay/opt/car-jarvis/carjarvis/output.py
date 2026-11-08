@@ -26,6 +26,8 @@ from .common import STATE_DIR, Api, get_logger, read_json, setting, write_json_a
 
 RATE, CHANNELS = 48000, 2
 CHUNK_BYTES = 2048 * CHANNELS * 2
+OUTPUT_FILE = os.path.join(STATE_DIR, "audio-output.json")
+OUTPUT_LOCK = threading.RLock()
 VOLUME_FILE = os.path.join(STATE_DIR, "volume.json")
 log = get_logger("output")
 api = Api()
@@ -38,6 +40,7 @@ class State:
         self.muted = bool(saved.get("muted", False))
         self.target = None
         self.target_name = "none"
+        self.selection = read_json(OUTPUT_FILE, {}) or {}
         self.reselect = threading.Event()
 
     def gain(self):
@@ -77,24 +80,41 @@ def mic_card():
     return m.group(1) if m else None
 
 
-def bt_connected():
+def bt_connected(mac=""):
     """True when bluealsa has an A2DP output to a connected device (the car stereo)."""
     try:
         out = subprocess.run(["bluealsa-cli", "list-pcms"], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return any("a2dpsrc/sink" in line for line in out.splitlines())
+    return any("a2dpsrc/sink" in line and (not mac or mac.replace(":", "_").lower() in line.lower() or mac.lower() in line.lower()) for line in out.splitlines())
 
 
 def choose_target():
     """Returns (ALSA device, description) for the configured output, or (None, reason)."""
-    mode = setting("AUDIO_OUTPUT").strip().lower()
+    mode = S.selection.get("mode") or setting("AUDIO_OUTPUT").strip().lower()
+    if mode == "configured":
+        mode = setting("AUDIO_OUTPUT").strip().lower()
     if mode.startswith("alsa:"):
         dev = setting("AUDIO_OUTPUT").strip()[5:]
         return dev, f"ALSA {dev}"
-    if mode in ("bluetooth", "auto") and bt_connected():
-        return "jarvis_bt", "Bluetooth"
+    mac = str(read_json(os.path.join(STATE_DIR, "audio-output.json"), {}).get("bt_device", ""))
+    if not mac:
+        try:
+            with open(os.path.join(STATE_DIR, "bt_device")) as f:
+                mac = f.read().strip().upper()
+        except OSError:
+            mac = setting("BT_DEVICE").strip().upper()
+    if not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", mac):
+        mac = ""
+    if mode in ("bluetooth", "auto") and bt_connected(mac):
+        return (f"bluealsa:DEV={mac},PROFILE=a2dp" if mac else "jarvis_bt"), "Bluetooth"
     if mode in ("usb", "auto"):
+        selected = S.selection.get("usb_card", "")
+        if selected:
+            for idx, cid, name in usb_cards("p"):
+                if cid == selected:
+                    return f"plughw:CARD={cid},DEV=0", f"USB: {name}"
+            return None, "selected USB speaker is unplugged"
         want = setting("USB_SPEAKER").strip().lower()
         cards = usb_cards("p")
         # The named speaker if it's plugged in; otherwise any, so a swapped speaker still plays,
@@ -163,7 +183,33 @@ def pump():
 @api.get("/state")
 def state(req):
     return {"volume": S.volume, "muted": S.muted, "output": S.target_name, "device": S.target,
-            "mode": setting("AUDIO_OUTPUT")}
+            "mode": S.selection.get("mode") or setting("AUDIO_OUTPUT"), "selection": dict(S.selection)}
+
+
+@api.get("/options")
+def options(req):
+    return {"selection": {"mode": S.selection.get("mode") or setting("AUDIO_OUTPUT"),
+                          "usb_card": S.selection.get("usb_card", "")},
+            "usb": [{"id": cid, "name": name} for _, cid, name in usb_cards("p")],
+            "configured": setting("AUDIO_OUTPUT"), "state": state(req)}
+
+
+@api.post("/select")
+def select_output(req):
+    mode = req.body.get("mode")
+    if mode not in ("auto", "usb", "bluetooth", "configured"):
+        return 400, {"error": "Choose automatic, USB, Bluetooth or configured output"}
+    card = req.body.get("usb_card", "")
+    if mode not in ("usb", "auto"):
+        card = ""
+    if not isinstance(card, str) or card and card not in [cid for _, cid, _ in usb_cards("p")]:
+        return 400, {"error": "That USB speaker is no longer connected"}
+    choice = {"mode": mode, "usb_card": card}
+    with OUTPUT_LOCK:
+        write_json_atomic(OUTPUT_FILE, choice)
+        S.selection = choice
+        S.reselect.set()
+    return {"ok": True, "selection": choice, "state": state(req)}
 
 
 @api.post("/volume")

@@ -436,59 +436,59 @@
   }
 
   /* CX-5 Glass: isolated to the selected theme; existing telemetry and controls stay shared. */
-  :root[data-theme="glass"] {
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) {
     --bg:#050c13; --card:#10222f; --card2:#142b39; --ink:239 249 255;
     --text:#eff9ff; --muted:#a4bbc9; --soft:#c8dce7; --accent:#91eaff;
     --on-accent:#06121b; --amb:104 218 245; --ok:#88dfbb; --warn:#ffd080; --bad:#ff7185;
     --line:#86dff52b; --edge:#86dff533; --edgeTop:#c6f5ff42;
     --glass:linear-gradient(145deg,#30556766,#0a1726b3); --radius:26px;
   }
-  :root[data-theme="glass"] .card,
-  :root[data-theme="glass"] .hmusic,
-  :root[data-theme="glass"] nav { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
-  :root[data-theme="glass"] nav a.on { color:#fff; background:linear-gradient(145deg,#a92e4666,#411d3044); }
-  :root[data-theme="glass"] nav a.on::before { background:#ff4264; }
-  :root[data-theme="glass"] .speedArc { filter:drop-shadow(0 0 3px #91eaff55); }
-  :root[data-theme="glass"] .rpmArc { stroke:#ff6884; }
-  :root[data-theme="glass"] .tick.major { stroke:#c0f1ff; }
-  :root[data-theme="glass"] button:focus-visible,
-  :root[data-theme="glass"] a:focus-visible { outline:2px solid #91eaff; outline-offset:4px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .card,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hmusic,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) nav { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) nav a.on { color:#fff; background:linear-gradient(145deg,#a92e4666,#411d3044); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) nav a.on::before { background:#ff4264; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .speedArc { filter:drop-shadow(0 0 3px #91eaff55); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .rpmArc { stroke:#ff6884; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .tick.major { stroke:#c0f1ff; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) button:focus-visible,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) a:focus-visible { outline:2px solid #91eaff; outline-offset:4px; }
   .cx5Hero, .cx5Wave { display:none; }
-  :root[data-theme="glass"] .cx5Hero { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:0; flex:1; position:relative; overflow:hidden; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Hero { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:0; flex:1; position:relative; overflow:hidden; }
   .cx5Hero .model { align-self:flex-start; padding:16px 20px 0; z-index:1; }
   .cx5Hero .model b { display:block; font-size:clamp(20px,2.6vw,38px); font-weight:450; letter-spacing:-.03em; }
   .cx5Hero .model span { display:block; margin-top:8px; color:var(--muted); font-size:12px; letter-spacing:.16em; }
   .cx5Hero img { display:block; width:100%; max-height:70%; object-fit:contain; position:relative; z-index:1; filter:drop-shadow(0 20px 12px #0008); }
   .cx5Hero::before { content:""; position:absolute; width:90%; height:25%; left:5%; bottom:12%; background:radial-gradient(ellipse,#77deff24,transparent 70%); }
   .cx5Hero::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(110deg,transparent 35%,#8fefff0d 50%,transparent 65%); transform:translateX(-110%); animation:cx5Sweep 10s linear infinite; }
-  :root[data-theme="glass"] .cx5Wave { display:flex; height:36px; gap:5px; align-items:center; margin-bottom:16px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Wave { display:flex; height:36px; gap:5px; align-items:center; margin-bottom:16px; }
   .cx5Wave i { display:block; height:var(--h); width:3px; border-radius:3px; background:var(--accent); opacity:.35; }
-  :root[data-theme="glass"] body.listening .cx5Wave i { opacity:1; animation:cx5Listen 1s var(--delay) ease-in-out infinite; }
-  :root[data-theme="glass"] .bigOrb { border-color:var(--accent); }
-  :root[data-theme="glass"] body.listening .bigOrb { background:var(--accent); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.listening .cx5Wave i { opacity:1; animation:cx5Listen 1s var(--delay) ease-in-out infinite; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .bigOrb { border-color:var(--accent); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.listening .bigOrb { background:var(--accent); }
   @keyframes cx5Sweep { to { transform:translateX(110%); } }
   @keyframes cx5Listen { 50% { transform:scaleY(.25); } }
   @media(min-width:861px) {
-    :root[data-theme="glass"] #home { grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr); gap:16px; padding:14px 18px 16px; grid-template-rows:minmax(0,1fr) auto; }
-    :root[data-theme="glass"] .hleft,
-    :root[data-theme="glass"] .hjarvis,
-    :root[data-theme="glass"] .hcenter { border:1px solid var(--edge); border-radius:26px; background:var(--glass),#0b1925d9; box-shadow:inset 0 1px 0 var(--edgeTop),0 18px 35px #0004; }
-    :root[data-theme="glass"] .hleft { padding:clamp(16px,2vw,30px); gap:clamp(18px,4vh,44px); justify-content:space-evenly; }
-    :root[data-theme="glass"] .hspeed { font-size:clamp(76px,10vw,160px); font-weight:250; }
-    :root[data-theme="glass"] .hcenter { flex-direction:column; align-items:center; padding:12px; }
-    :root[data-theme="glass"] .hcenter .plate { width:100%; flex:none; }
-    :root[data-theme="glass"] .hjarvis { padding:24px; justify-content:center; }
-    :root[data-theme="glass"] .hbar { border:1px solid var(--edge); border-radius:22px; padding:8px 20px; }
-    :root[data-theme="glass"] body.homeMap .hcenter { background:#081622aa; justify-content:flex-start; align-self:start; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #home { grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr); gap:16px; padding:14px 18px 16px; grid-template-rows:minmax(0,1fr) auto; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hleft,
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hjarvis,
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hcenter { border:1px solid var(--edge); border-radius:26px; background:var(--glass),#0b1925d9; box-shadow:inset 0 1px 0 var(--edgeTop),0 18px 35px #0004; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hleft { padding:clamp(16px,2vw,30px); gap:clamp(18px,4vh,44px); justify-content:space-evenly; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeed { font-size:clamp(76px,10vw,160px); font-weight:250; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hcenter { flex-direction:column; align-items:center; padding:12px; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hcenter .plate { width:100%; flex:none; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hjarvis { padding:24px; justify-content:center; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hbar { border:1px solid var(--edge); border-radius:22px; padding:8px 20px; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.homeMap .hcenter { background:#081622aa; justify-content:flex-start; align-self:start; }
   }
-  :root[data-theme="glass"] body.homeMap .cx5Hero { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.homeMap .cx5Hero { display:none; }
   @media(max-width:860px) {
-    :root[data-theme="glass"] .cx5Hero { display:none; }
-    :root[data-theme="glass"] .cx5Wave { margin-bottom:6px; height:24px; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Hero { display:none; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Wave { margin-bottom:6px; height:24px; }
   }
   @media(prefers-reduced-motion:reduce) {
     .cx5Hero::after, .cx5Wave i { animation:none!important; }
-    :root[data-theme="glass"] .orb { animation:none!important; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .orb { animation:none!important; }
   }
 
 
@@ -503,12 +503,12 @@
   .introLine { width:180px; height:2px; margin:0 auto 24px; background:linear-gradient(90deg,transparent,#ff4264,transparent); }
   #cx5Intro button { min-width:160px; }
   .introControl { display:none; margin-top:16px; }
-  :root[data-theme="glass"] .introControl { display:inline-grid; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .introControl { display:inline-grid; }
   .themePreview { display:block; position:relative; }
   .themePreview img { position:absolute; inset:15% 8%; width:84%; height:70%; object-fit:contain; }
-  :root[data-theme="glass"] #carPill[data-link="live"] { border-color:#88dfbb66; }
-  :root[data-theme="glass"] #carPill[data-link="searching"] { border-color:#ffd08066; color:#ffd080; }
-  :root[data-theme="glass"] #carPill[data-link="offline"] { border-style:dashed; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #carPill[data-link="live"] { border-color:#88dfbb66; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #carPill[data-link="searching"] { border-color:#ffd08066; color:#ffd080; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #carPill[data-link="offline"] { border-style:dashed; }
   @keyframes cx5Reveal { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
   @media(prefers-reduced-motion:reduce) { #cx5Intro[open] .introArt { animation:none; } }
   @media(max-height:500px) { .introArt img { width:130px; margin:0 auto 4px; } .introArt p { margin:10px 0; } .introLine { margin-bottom:12px; } }
@@ -522,7 +522,7 @@
   .cx5Views button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); background:#8fefff12; }
   .cx5LightPreview { position:relative; z-index:2; flex:none; min-height:44px; font-size:12px; color:var(--muted); border:0; box-shadow:none; background:transparent; padding:0 14px; margin-bottom:6px; }
   .cx5LightPreview[hidden] { display:none; }
-  :root[data-theme="glass"] .cx5Hero[data-view="overhead"]::after { animation:none; background:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Hero[data-view="overhead"]::after { animation:none; background:none; }
 
 
   .cx5LightingControls { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; z-index:2; flex:none; padding:0 8px 10px; }
@@ -533,33 +533,33 @@
 
 
   .cx5HomeDial, .cx5MiniGauge { display:none; }
-  :root[data-theme="glass"] .cx5HomeDial { display:block; width:100%; min-height:0; height:clamp(170px,33vh,320px); flex:none; }
-  :root[data-theme="glass"] .hleft { gap:12px; }
-  :root[data-theme="glass"] .hspeedRow .hspeed,
-  :root[data-theme="glass"] .hspeedRow .hunit { display:none; }
-  :root[data-theme="glass"] .hspeedRow { justify-content:center; }
-  :root[data-theme="glass"] .cx5MiniGauge { display:block; width:100%; height:clamp(44px,10vh,90px); flex:1; min-height:36px; margin:4px 0; overflow:visible; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5HomeDial { display:block; width:100%; min-height:0; height:clamp(170px,33vh,320px); flex:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hleft { gap:12px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeedRow .hspeed,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeedRow .hunit { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeedRow { justify-content:center; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5MiniGauge { display:block; width:100%; height:clamp(44px,10vh,90px); flex:1; min-height:36px; margin:4px 0; overflow:visible; }
   .cx5MiniGauge path { fill:none; stroke-width:5; stroke-linecap:round; }
   .cx5MiniGauge .miniTrack { stroke:#91eaff17; }
   .cx5MiniGauge .miniFill { stroke:var(--accent); transition:stroke-dasharray .4s ease-out; }
   .cx5MiniGauge text { font:7px system-ui; fill:var(--muted); }
-  :root[data-theme="glass"] #drive .grid .bar { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #drive .grid .bar { display:none; }
   .speedNeedle { display:none; }
-  :root[data-theme="glass"] .speedNeedle { display:block; transition:transform .4s ease-out; }
-  @media(max-height:600px) and (min-width:861px) { :root[data-theme="glass"] .cx5HomeDial { height:28vh; } }
-  @media(max-width:860px) { :root[data-theme="glass"] .cx5HomeDial { height:180px; } }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .speedNeedle { display:block; transition:transform .4s ease-out; }
+  @media(max-height:600px) and (min-width:861px) { :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5HomeDial { height:28vh; } }
+  @media(max-width:860px) { :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5HomeDial { height:180px; } }
   @media(prefers-reduced-motion:reduce) { .speedNeedle, .miniFill, .fill { transition:none!important; } }
 
 
   .tachSlot, .gaugeModes { display:none; }
   .dialPresentation, .dialPresentation .dialSlot, .cx5HomeDial .dialSlot { height:100%; min-height:0; }
-  :root[data-theme="glass"] #drive .dialCard { grid-template-rows:auto minmax(0,1fr) auto; }
-  :root[data-theme="glass"] .gaugeModes { display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #drive .dialCard { grid-template-rows:auto minmax(0,1fr) auto; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .gaugeModes { display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
   .gaugeModes button { min-height:44px; min-width:88px; padding:0 14px; font-size:13px; }
   .gaugeModes button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
-  :root[data-theme="glass"][data-gauge-focus="rpm"] .dialPresentation .dialSlot,
-  :root[data-theme="glass"][data-gauge-focus="rpm"] .cx5HomeDial .dialSlot { display:none; }
-  :root[data-theme="glass"][data-gauge-focus="rpm"] .tachSlot { display:block; height:100%; min-height:0; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"])[data-gauge-focus="rpm"] .dialPresentation .dialSlot,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"])[data-gauge-focus="rpm"] .cx5HomeDial .dialSlot { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"])[data-gauge-focus="rpm"] .tachSlot { display:block; height:100%; min-height:0; }
   .tachNeedle { transition:transform .4s ease-out; }
   @media(prefers-reduced-motion:reduce) { .tachNeedle { transition:none; } }
 
@@ -567,9 +567,9 @@
   .gaugeRedlineNote { color:var(--muted); font-size:11px; align-self:center; padding:0 8px; }
   .gaugeModes { flex-wrap:wrap; }
   .rpmRedZone { display:none; opacity:.65; }
-  :root[data-theme="glass"] .rpmRedZone { display:block; }
-  :root[data-theme="glass"] .dial [data-v="rpm"].bad,
-  :root[data-theme="glass"] .dial [data-v="tachRpm"].bad { fill:var(--bad)!important; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .rpmRedZone { display:block; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .dial [data-v="rpm"].bad,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .dial [data-v="tachRpm"].bad { fill:var(--bad)!important; }
 
 
   .diagHeading { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
@@ -599,6 +599,12 @@
 
 </style>
 <link rel="stylesheet" href="/vendor/jarvis-experience-v1.css">
+<link rel="stylesheet" href="/vendor/obsidian-v1.css">
+<link rel="stylesheet" href="/vendor/midnight-cockpit-v2.css">
+<link rel="stylesheet" href="/vendor/audio-settings-v2.css">
+<script defer src="/vendor/audio-settings-v2.js"></script>
+<link rel="stylesheet" href="/vendor/jellyfin-library-v1.css">
+<script defer src="/vendor/jellyfin-library-v1.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -654,7 +660,7 @@
 
   <div class="col">
     <header>
-      <div class="headLeft"><button id="backBtn" onclick="goBack()" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+      <div class="headLeft"><a class="obsidianBrand" href="#home" aria-label="Jarvis home"><img src="/vendor/mazda-chrome-v1.png" alt="Mazda"><span>JARVIS<small>CX-5 / SKYACTIV-G 2.5</small></span></a><button id="backBtn" onclick="goBack()" aria-label="Back"><svg><use href="#i-back"/></svg></button>
       <div class="when"><span id="clock">--:--</span><span id="date"></span><span id="outside"></span></div></div>
       <div class="pills">
         <span class="pill" id="layoutPill">Auto · speed unknown</span>
@@ -666,16 +672,17 @@
     <main style="min-height:0">
       <section class="screen" id="home">
         <div class="hleft">
-          <div class="cx5HomeDial" aria-label="Vehicle speed and engine RPM"><div class="dialSlot"></div><div class="tachSlot"></div></div>
+          <div class="cx5HomeDial" aria-label="Vehicle speed and engine RPM"><div class="cockpitFocus" role="group" aria-label="Home gauge"><button onclick="setGaugeFocus('speed')" data-focus="speed">Speed</button><button onclick="setGaugeFocus('rpm')" data-focus="rpm">RPM</button></div><div class="dialSlot"></div><div class="tachSlot"></div></div>
           <div class="hspeedRow">
             <span class="hspeed" data-v="speed">–</span><span class="hunit" data-v="speedUnitL">mph</span>
             <span class="hfuel"><span class="gauge"><div id="hFuelBar"></div></span><span id="hFuel">Fuel –</span></span>
           </div>
           <div class="hmusic">
             <div class="top">
-              <div class="art"><svg><use href="#i-note"/></svg></div>
-              <a href="#music" style="min-width:0; flex:1"><div class="title" data-v="title">Nothing playing</div></a>
+              <div class="art" data-jf-art><svg><use href="#i-note"/></svg></div>
+              <a href="#music" style="min-width:0; flex:1"><div class="title" data-v="title" data-jf-name>Nothing playing</div><div class="jfArtist" data-jf-artist></div></a>
             </div>
+            <button class="jfBrowseHome" type="button" onclick="openJellyfinLibrary()">Browse library <span>Artists · Albums · Songs</span></button>
             <div class="ctl">
               <button onclick="send('play some music')" aria-label="Shuffle music"><svg><use href="#i-shuffle"/></svg></button>
               <button onclick="send('previous')" aria-label="Previous song"><svg><use href="#i-prev"/></svg></button>
@@ -685,6 +692,8 @@
           </div>
         </div>
         <div class="hcenter">
+          <span class="obsidianHalo" aria-hidden="true"></span>
+<a class="cockpitNav" href="#nav" aria-label="Open navigation"><span class="cockpitNavTitle">Navigation</span><svg viewBox="0 0 700 260" aria-hidden="true"><defs><linearGradient id="cockpitRoute"><stop stop-color="#428bff"/><stop offset="1" stop-color="#a665ff"/></linearGradient></defs><g fill="none" stroke="#46527b" stroke-width="2" opacity=".35"><path d="M0 70L700 190M0 140L700 260M60 0L700 100M0 240L410 0M160 260L570 0M320 260L700 20M0 180L260 0"/></g><path d="M300 270C300 210 380 210 400 155S470 110 500 55S620 55 600 0" fill="none" stroke="#545aff" stroke-width="25" opacity=".18"/><path d="M300 270C300 210 380 210 400 155S470 110 500 55S620 55 600 0" fill="none" stroke="url(#cockpitRoute)" stroke-width="8"/><circle cx="345" cy="217" r="18" fill="#282349" stroke="#b18aff" stroke-width="2"/><path d="M345 205l-9 20 9-5 9 5z" fill="white"/></svg><span class="cockpitNavAction">Open map &amp; destinations <span>↗</span></span></a>
           <div class="drivePrompt" id="drivePrompt"><div class="label">Drive layout</div><div id="drivePromptText">Navigation and voice, within reach.</div><a class="linkBtn primary" href="#nav">Open navigation</a></div>
           <div class="cx5Hero" aria-label="White 2019 Mazda CX-5">
             <div class="model"><b>Mazda CX-5</b><span>2019 / SKYACTIV-G 2.5</span></div>
@@ -714,10 +723,11 @@
         <div class="hbar">
           <div class="hside">Outside <b data-v="outside">–</b></div>
           <div class="htabs">
-            <div><div class="k">RPM</div><div class="val" data-v="rpm">–</div></div>
-            <div><div class="k">Coolant</div><div class="val" data-v="coolant">–</div></div>
-            <div><div class="k">Battery</div><div class="val" data-v="battery">–</div></div>
-            <div><div class="k">Economy</div><div class="val" data-v="econ">–</div></div>
+            <div><div class="k"><svg><use href="#i-gauge"/></svg>RPM</div><div class="val" data-v="rpm">–</div><svg class="cockpitMiniDial" viewBox="0 0 120 72" aria-hidden="true"><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="currentColor" opacity=".14" stroke-width="7"/><path id="cockpitRpmArc" d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/><g stroke="currentColor" opacity=".5"><path d="M12 62h8M23 29l6 5M60 14v8M97 29l-6 5M108 62h-8"/></g></svg><span class="obsidianMeter"><i id="obsidianRpmBar"></i></span></div>
+            <div><div class="k"><svg><use href="#i-temp"/></svg>Coolant</div><div class="val" data-v="coolant">–</div><svg class="cockpitMiniDial" viewBox="0 0 120 72" aria-hidden="true"><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="currentColor" opacity=".14" stroke-width="7"/><path id="cockpitCoolantArc" d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/><g stroke="currentColor" opacity=".5"><path d="M12 62h8M23 29l6 5M60 14v8M97 29l-6 5M108 62h-8"/></g></svg><span class="obsidianMeter"><i id="obsidianCoolantBar"></i></span></div>
+            <div><div class="k"><svg><use href="#i-batt"/></svg>Voltage</div><div class="val" data-v="battery">–</div><span class="obsidianMeter"><i id="obsidianVoltageBar"></i></span></div>
+            <div class="homeEconomy"><div class="k">Economy</div><div class="val" data-v="econ">–</div></div>
+            <div class="obsidianFuel"><div class="k"><svg><use href="#i-fuel"/></svg>Fuel</div><div class="val" data-v="fuel">–</div><span class="obsidianMeter"><i id="obsidianFuelBar"></i></span></div>
           </div>
           <div class="hside r" data-v="output"></div>
         </div>
@@ -804,11 +814,11 @@
       </section>
 
       <section class="screen" id="music">
-        <div class="art"><svg><use href="#i-note"/></svg></div>
+        <div class="art" data-jf-art><svg><use href="#i-note"/></svg></div>
         <div class="card panel">
           <div class="label">Now playing</div>
-          <div class="title" data-v="title">Nothing playing</div>
-          <div class="muted" id="outName"></div>
+          <div class="title" data-v="title" data-jf-name>Nothing playing</div>
+          <div class="jfArtist" data-jf-artist></div><button class="linkBtn" type="button" onclick="openJellyfinLibrary()">Browse Jellyfin library</button><div class="muted" id="outName"></div>
           <div class="ctl">
             <button class="round" onclick="send('previous')" aria-label="Previous song"><svg><use href="#i-prev"/></svg></button>
             <button class="round main" onclick="playPause()" aria-label="Play or pause"><svg><use class="playIcon" href="#i-play"/></svg></button>
@@ -901,6 +911,12 @@
           <div class="diagMeta"><span id="diagChecked">Waiting for first update</span><a href="/" target="_blank" rel="noopener">Open full status page ↗</a></div>
         </div>
 
+<div class="card span" id="audioSettings"><div class="label">Audio output &amp; Bluetooth</div>
+<p class="help">Choose where music and Jarvis replies play. Your USB microphone stays selected.</p>
+<div class="audioOptions"><label>Play sound through<select id="audioMode" onchange="audioModeChanged()"><option value="auto">Automatic · Bluetooth, then USB</option><option value="usb">USB speaker</option><option value="bluetooth">Bluetooth car audio</option><option value="configured">System configuration</option></select></label><label id="audioUsbLabel">USB speaker<select id="audioUsb"></select></label><button type="button" id="audioApply" onclick="saveAudioOutput()">Apply output</button></div>
+<p class="audioConnection" id="audioConnection" role="status">Checking Bluetooth connection…</p><p class="help" id="audioCurrent" role="status">Loading audio outputs…</p>
+<details id="audioPairDetails"><summary>Pair or connect car Bluetooth</summary><p class="help">On the Mazda screen, open Bluetooth → Add New Device. Scan below, then choose the Mazda audio device. Accept matching codes on both screens. This pairs the Pi, not the tablet.</p><button type="button" id="audioScan" onclick="startAudioScan()">Scan for car audio</button><div id="audioBtStatus" class="help" role="status" aria-live="polite"></div><div id="audioBtDevices"></div><div id="audioPairPrompt" hidden><p id="audioPairText"></p><strong id="audioPairCode"></strong><label id="audioPairPinLabel" hidden>Car pairing PIN<input id="audioPairPin" maxlength="16" autocomplete="off"></label><div class="diagActions"><button type="button" id="audioPairAccept" onclick="answerAudioPair(true)">Codes match</button><button type="button" onclick="answerAudioPair(false)">Reject</button></div></div></details>
+<div class="help" id="audioResult" role="status" aria-live="polite"></div></div>
 <div class="card span" id="experiencePrefs"><div class="label">Make it yours</div>
   <div class="experienceOptions">
     <label>Dashboard layout<select data-experience="layout"><option value="auto">Automatic</option><option value="drive">Drive</option><option value="park">Park / full layout</option></select></label>
@@ -1067,6 +1083,24 @@ function updateCx5Tach(rpm, speed) {
   });
 }
 
+// Code-native metallic faces keep the numeric readings and arcs live.
+document.querySelectorAll(".dial").forEach((svg,i) => {
+  const ns="http://www.w3.org/2000/svg",group=document.createElementNS(ns,"g"),id="obsidianMetal"+i;
+  group.setAttribute("class","obsidianDialFace");
+  group.innerHTML=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#effbff"/><stop offset=".18" stop-color="#526a75"/><stop offset=".45" stop-color="#13252e"/><stop offset=".7" stop-color="#b5d8e3"/><stop offset="1" stop-color="#32464f"/></linearGradient><radialGradient id="${id}face"><stop stop-color="#071116"/><stop offset=".75" stop-color="#08171e"/><stop offset="1" stop-color="#1b303b"/></radialGradient></defs><circle cx="100" cy="100" r="97" fill="url(#${id}face)" stroke="url(#${id})" stroke-width="1.4"/><circle cx="100" cy="100" r="93" fill="none" stroke="#8fefff55" stroke-width=".5"/><circle cx="100" cy="100" r="89" fill="none" stroke="url(#${id})" stroke-width=".8"/><circle cx="100" cy="100" r="62" fill="none" stroke="#8fefff18" stroke-width=".6"/>`;
+  svg.insertBefore(group,svg.firstChild);
+});
+function applyObsidianGraphics() {
+  document.querySelectorAll(".dial").forEach(svg=>svg.setAttribute("viewBox",["obsidian","cockpit"].includes(activeTheme())?"0 0 200 204":"0 0 200 178"));
+}
+function updateObsidianMeters(rpm,c,v,f) {
+  [["obsidianRpmBar",rpm,0,7000],["obsidianCoolantBar",c,40,120],["obsidianVoltageBar",v,8,16],["obsidianFuelBar",f,0,100]].forEach(([id,value,min,max])=>{
+    const b=$(id),valid=value!=null&&Number.isFinite(value);b.style.width=(valid?Math.max(0,Math.min(100,(value-min)/(max-min)*100)):0)+"%";b.style.opacity=valid?1:0;
+    const a=$(id.replace("obsidian","cockpit").replace("Bar","Arc"));
+    if(a){a.setAttribute("stroke-dasharray",(valid?Math.max(0,Math.min(100,(value-min)/(max-min)*100)):0)+" 100");a.style.opacity=valid?1:0;}
+  });
+}
+
 let drawnFor = null;
 function drawTicks() {
   const max = SPEED_MAX(), step = imperial ? 10 : 20;
@@ -1147,6 +1181,7 @@ async function tick() {
   cx5MiniValue("fuel", f, 0, 100, f != null && f < 15 ? "bad" : "");
   $("coolantMin").textContent = imperial ? "104°F" : "40°C";
   $("coolantMax").textContent = imperial ? "248°F" : "120°C";
+  updateObsidianMeters(rpm,c,v,f);
   $("hFuel").textContent = f == null ? "Fuel –" : "Fuel " + f + "%";
   $("hFuelBar").style.width = (f || 0) + "%";
   $("hFuelBar").style.background = f != null && f < 15 ? "var(--bad)" : "";
@@ -1180,6 +1215,7 @@ async function tick() {
 
   playing = !!(s.music && s.music.playing);
   put("title", s.music && s.music.title ? esc(s.music.title) : "Nothing playing");
+  window.applyJellyfinNow?.();
   // An update to this page on the Pi: reload, so phones left open don't keep running the old one.
   if (s.page) { if (pageVersion && s.page !== pageVersion) return location.reload(); pageVersion = s.page; }
   // "Hey Jarvis, open YouTube": the screen Jarvis was asked to show, once, on every dashboard that's open.
@@ -1234,6 +1270,7 @@ function renderVoiceDiagnostics(s) {
   const running = name => services.get(name) === "active";
   const stamp = Number(mic.updated), age = Number.isFinite(stamp) ? Math.max(0,Date.now()/1000-stamp) : Infinity;
   const fresh = age < 15, db = Number(mic.level_db), validLevel = fresh && mic.level_db != null && Number.isFinite(db);
+  document.documentElement.style.setProperty('--cockpit-input', validLevel ? Math.max(.2,Math.min(1,(db+65)/45)) : .2);
   diagText("diagPi", "Pi reachable"); $("diagPi").className = "pill ok";
   diagText("diagMicName", settings.MIC_DEVICE || "Input not configured");
   diagText("diagMicState", !fresh ? "Listener status is stale" : mic.mic === "ok" ? "Configured input · stream open" : "Microphone: " + (mic.mic || "unavailable"));
@@ -1251,7 +1288,7 @@ function renderVoiceDiagnostics(s) {
   const net = s.network || {}, names = (net.connections || []).map(c=>c.label||c.name).filter(Boolean);
   diagText("diagWifi", (net.hotspot ? "Pi hotspot" : names.join(", ") || "No saved Wi-Fi connected") + " · Internet " + (net.online ? "online" : "offline"));
   const bt = s.bluetooth || {};
-  diagText("diagBt", bt.connected ? "Connected" : bt.device ? "Configured, disconnected" : "No car stereo configured");
+  diagText("diagBt", bt.available === false ? "Bluetooth status unavailable" : bt.connected ? (bt.name || bt.device) + " · Connected" : bt.device ? (bt.name || bt.device) + " · Disconnected" : "No car stereo configured");
   let hint = "Voice services are ready. Watch the input meter while speaking, or run a four-second microphone test.";
   if (!running("jarvis-listen")) hint = "The wake listener is stopped. Restart it below.";
   else if (!fresh) hint = "The listener is not publishing fresh status. Restart the wake listener below.";
@@ -1418,6 +1455,8 @@ document.querySelectorAll("[data-knob]").forEach(k => {
 
 // ---------------------------------------------------------------- themes and settings
 const THEMES = {
+ cockpit:{name:"Midnight Cockpit",note:"Rear-view CX-5 · blue / violet · live gauges",flavor:"dark"},
+  obsidian: {name:"Obsidian Glass",note:"Smoked glass · metallic dials · cyan / red",flavor:"dark"},
   glass: {name: "CX-5 Glass", note: "White Mazda · cyan glass · red accents", flavor: "dark"},
   graphite: {name: "Graphite", note: "Silver light on black", flavor: "dark"},
   midnight: {name: "Midnight", note: "Deep blue night", flavor: "dark"},
@@ -1433,6 +1472,8 @@ function seeded(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647
 let sceneId = 0;
 // Home's backdrop: dark glass with a few fine ribbons of light flowing across, tinted per theme.
 const SCENES = {
+ cockpit:{bg:["#080b15","#111529","#18152c"],line:"#857aff",haze:"#454b99"},
+  obsidian: {bg:["#03080b","#071015","#0b1720"],line:"#8ce8f7",haze:"#2e7188"},
   glass: {bg: ["#050c13", "#0b1d2a", "#122e40"], line: "#8fefff", haze: "#45aacd"},
   graphite: {bg: ["#050607", "#0b0d10", "#121519"], line: "#c9d4e4", haze: "#8fa3c0"},
   midnight: {bg: ["#03050d", "#07102a", "#0d1a3d"], line: "#8fb2ff", haze: "#3f66d6"},
@@ -1476,7 +1517,7 @@ function closeCx5Intro() {
   if ($("cx5Intro").open) $("cx5Intro").close();
 }
 function showCx5Intro(replay = false) {
-  if (activeTheme() !== "glass" || document.body.dataset.layout === "drive" || moving || document.hidden || !replay && location.hash && location.hash !== "#home") return;
+  if (!["glass","obsidian","cockpit"].includes(activeTheme()) || document.body.dataset.layout === "drive" || moving || document.hidden || !replay && location.hash && location.hash !== "#home") return;
   if (!replay) {
     if (cx5IntroShown || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     try { if (sessionStorage.getItem("cx5IntroShown")) return; sessionStorage.setItem("cx5IntroShown", "1"); } catch (e) {}
@@ -1526,6 +1567,7 @@ function applyPrefs() {
   const effectiveTheme = activeTheme();
   document.documentElement.dataset.theme = effectiveTheme;
   updateCx5View();
+  applyObsidianGraphics();
   if (drawnScene !== effectiveTheme) {
     drawnScene = effectiveTheme; $("scene").innerHTML = sceneSvg(effectiveTheme, ""); document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
     document.querySelector("#music .art").innerHTML = sceneSvg(effectiveTheme, 'class="artScene"') + '<svg><use href="#i-note"/></svg>';
@@ -1533,7 +1575,7 @@ function applyPrefs() {
   document.querySelectorAll(".themeBtn").forEach(b => b.classList.toggle("on", b.dataset.theme === prefs.theme));
   document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.classList.toggle("on", prefs[g.dataset.pref] === b.dataset.v)));
   document.body.classList.toggle("homeMap", prefs.home === "map" || !!tripNow);
-  if (prefs.theme !== "glass") closeCx5Intro();
+  if (!["glass","obsidian","cockpit"].includes(effectiveTheme)) closeCx5Intro();
   else showCx5Intro();
   if (window.JarvisExperience) window.JarvisExperience.apply();
   clock();
@@ -1557,7 +1599,7 @@ async function loadPrefs() {
     }
   } catch (e) {}
 }
-$("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="themeBtn" data-theme="${k}" onclick="setPref('theme', '${k}')"><span class="themePreview">${sceneSvg(k, 'class="thumb"')}${k === "glass" ? '<img src="/vendor/cx5-white-v1.png" alt="" width="1792" height="896">' : ""}</span><span class="n">${t.name}</span><span class="d">${t.note}</span></button>`).join("");
+$("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="themeBtn" data-theme="${k}" onclick="setPref('theme', '${k}')"><span class="themePreview">${sceneSvg(k, 'class="thumb"')}${["glass","obsidian","cockpit"].includes(k) ? '<img src="/vendor/cx5-white-v1.png" alt="" width="1792" height="896">' : ""}</span><span class="n">${t.name}</span><span class="d">${t.note}</span></button>`).join("");
 document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.addEventListener("click", () => setPref(g.dataset.pref, b.dataset.v))));
 
 // ---------------------------------------------------------------- map and navigation
@@ -1921,5 +1963,5 @@ clock(); setInterval(clock, 5000); drawTicks(); tick(); setInterval(tick, 1000);
 if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); }
 </script>
 <script src="/vendor/jarvis-experience-v1.js"></script>
-</body>
+<dialog id="jfLibraryDialog" aria-labelledby="jfLibraryTitle"><div class="jfShell"><div class="jfLibraryHeader"><div><div class="jfEyebrow">JELLYFIN / YOUR MUSIC</div><h2 id="jfLibraryTitle">Music library</h2></div><button type="button" id="jfLibraryClose" aria-label="Close music library">Close ✕</button></div><form id="jfSearchForm"><label class="jfSearch"><span class="srOnly">Search music library</span><input id="jfLibrarySearch" type="search" placeholder="Search artists, albums or songs" autocomplete="off"><button type="submit">Search</button></label></form><div class="jfTabs" role="group" aria-label="Browse library by"><button data-jf-tab="artists">Artists</button><button data-jf-tab="albums">Albums</button><button data-jf-tab="songs">Songs</button><button data-jf-tab="playlists">Playlists</button></div><div class="jfContext"><button id="jfLibraryBack" type="button" hidden>← All music</button><span id="jfLibraryContext"></span><button id="jfPlaySelection" type="button" hidden>Play artist</button></div><div id="jfLibraryStatus" role="status" aria-live="polite"></div><div id="jfLibraryItems"></div><button id="jfLibraryMore" type="button" hidden>Load more</button><div class="jfFooter">Plays through the Pi’s selected audio output.</div></div></dialog></body>
 </html>
