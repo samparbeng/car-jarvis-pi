@@ -603,8 +603,8 @@
 <link rel="stylesheet" href="/vendor/midnight-cockpit-v2.css">
 <link rel="stylesheet" href="/vendor/audio-settings-v2.css">
 <script defer src="/vendor/audio-settings-v2.js"></script>
-<link rel="stylesheet" href="/vendor/jellyfin-library-v1.css">
-<script defer src="/vendor/jellyfin-library-v1.js"></script>
+<link rel="stylesheet" href="/vendor/jellyfin-library-v2.css">
+<script defer src="/vendor/jellyfin-library-v2.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -819,6 +819,7 @@
             <button class="round" onclick="send('next')" aria-label="Next song"><svg><use href="#i-next"/></svg></button>
             <button onclick="send('play some music')" aria-label="Shuffle music"><svg><use href="#i-shuffle"/></svg></button>
           </div>
+          <div class="jfPlayback"><label for="jfSeek">Playback position</label><input id="jfSeek" type="range" min="0" max="100" value="0" step="1" disabled aria-valuetext="No Jellyfin song playing"><div class="jfPlaybackTimes"><span id="jfElapsed">0:00</span><span id="jfDuration">–:––</span></div><button type="button" onclick="openJellyfinQueue()">Up next</button><div id="jfPlaybackStatus" role="status" aria-live="polite"></div></div>
           <div class="knobWrap" style="--size:clamp(120px, 24vh, 190px)"><button class="knobStep" onclick="stepVol(-5)" aria-label="Volume down">−</button><div class="knob" data-knob></div><button class="knobStep" onclick="stepVol(5)" aria-label="Volume up">+</button></div>
         </div>
       </section>
@@ -1962,5 +1963,5 @@ clock(); setInterval(clock, 5000); drawTicks(); tick(); setInterval(tick, 1000);
 if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); }
 </script>
 <script src="/vendor/jarvis-experience-v1.js"></script>
-<dialog id="jfLibraryDialog" aria-labelledby="jfLibraryTitle"><div class="jfShell"><div class="jfLibraryHeader"><div><div class="jfEyebrow">JELLYFIN / YOUR MUSIC</div><h2 id="jfLibraryTitle">Music library</h2></div><button type="button" id="jfLibraryClose" aria-label="Close music library">Close ✕</button></div><form id="jfSearchForm"><label class="jfSearch"><span class="srOnly">Search music library</span><input id="jfLibrarySearch" type="search" placeholder="Search artists, albums or songs" autocomplete="off"><button type="submit">Search</button></label></form><div class="jfTabs" role="group" aria-label="Browse library by"><button data-jf-tab="artists">Artists</button><button data-jf-tab="albums">Albums</button><button data-jf-tab="songs">Songs</button><button data-jf-tab="playlists">Playlists</button></div><div class="jfContext"><button id="jfLibraryBack" type="button" hidden>← All music</button><span id="jfLibraryContext"></span><button id="jfPlaySelection" type="button" hidden>Play artist</button></div><div id="jfLibraryStatus" role="status" aria-live="polite"></div><div id="jfLibraryItems"></div><button id="jfLibraryMore" type="button" hidden>Load more</button><div class="jfFooter">Plays through the Pi’s selected audio output.</div></div></dialog></body>
+<dialog id="jfLibraryDialog" aria-labelledby="jfLibraryTitle"><div class="jfShell"><div class="jfLibraryHeader"><div><div class="jfEyebrow">JELLYFIN / YOUR MUSIC</div><h2 id="jfLibraryTitle">Music library</h2></div><button type="button" id="jfLibraryClose" aria-label="Close music library">Close ✕</button></div><form id="jfSearchForm"><label class="jfSearch"><span class="srOnly">Search music library</span><input id="jfLibrarySearch" type="search" placeholder="Search artists, albums or songs" autocomplete="off"><button type="submit">Search</button></label></form><div class="jfTabs" role="group" aria-label="Browse library by"><button data-jf-tab="artists">Artists</button><button data-jf-tab="albums">Albums</button><button data-jf-tab="songs">Songs</button><button data-jf-tab="playlists">Playlists</button><button data-jf-tab="queue">Up next</button></div><div class="jfContext"><button id="jfLibraryBack" type="button" hidden>← All music</button><span id="jfLibraryContext"></span><button id="jfPlaySelection" type="button" hidden>Play artist</button></div><div id="jfLibraryStatus" role="status" aria-live="polite"></div><div id="jfLibraryItems"></div><button id="jfLibraryMore" type="button" hidden>Load more</button><div class="jfFooter">Plays through the Pi’s selected audio output.</div></div></dialog></body>
 </html>

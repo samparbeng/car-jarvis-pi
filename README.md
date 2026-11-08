@@ -457,7 +457,7 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 
 ## Versions and updates
 
-Current release: **1.6.1**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
+Current release: **1.7.0**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
 
 Each release has a number in `overlay/opt/car-jarvis/VERSION`, a scoped Git commit and a matching tag (`v1.6.0`, ...). Pi deployments also have timestamped rollback snapshots. A local commit/tag does not imply it has been pushed to GitHub.
 
@@ -640,3 +640,5 @@ Only testable on the Pi with real hardware:
 ### Headlight artwork and OBD telemetry
 
 The dashboard does not simulate headlights. Beam artwork is shown only for a fresh verified OBD headlight-on reading and is removed if the reading is off, stale, invalid or disconnected. The current standard-PID reader does not decode a verified 2019 CX-5 headlight signal, so headlight status is unavailable and the artwork stays off. A verified Mazda decoder is still needed; time of day, dashboard theme, engine state and voltage are not substitutes. No unverified manufacturer-specific diagnostic requests are sent.
+
+The Music screen also shows current playback progress, a seek slider and an Up next button. Up next lists the current queue and lets you jump to a Jellyfin track; unavailable or replaced queue entries return an explicit error.

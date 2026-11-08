@@ -14,6 +14,10 @@ class Jellyfin:
 pkg=types.ModuleType('carjarvis');pkg.__path__=[]
 jf=types.ModuleType('carjarvis.jellyfin');jf.Jellyfin=Jellyfin
 player=types.ModuleType('carjarvis.player');player.current_path=lambda:None;player.is_playing=lambda:True
+player.PlayerError=type('PlayerError',(Exception,),{})
+player.get=lambda prop:None
+player.set_=lambda *args:None
+player.seek=lambda value:None
 sys.modules.update({'carjarvis':pkg,'carjarvis.jellyfin':jf,'carjarvis.player':player})
 spec=importlib.util.spec_from_file_location('carjarvis.music_library',ROOT/'carjarvis/music_library.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class Tests(unittest.TestCase):
@@ -37,4 +41,23 @@ class Tests(unittest.TestCase):
   self.assertEqual(len(self.l.jf.calls),1);self.assertEqual(a['item']['artist'],'Artist');self.assertNotIn('secret',str(a))
  def test_not_ready_has_clear_message(self):
   self.l.jf.ready=lambda:False;result=self.l.browse({});self.assertFalse(result['ready']);self.assertTrue(result['message'])
+ def test_seek_clamps_and_rejects_invalid_values(self):
+  with patch.object(player,'current_path',lambda:'http://localhost:8096/Audio/'+ID+'/stream'),patch.object(player,'get',lambda p:120 if p=='duration' else 20),patch.object(player,'seek') as seek:
+   self.l.seek(500);seek.assert_called_with(120);self.l.seek(-10);seek.assert_called_with(0)
+   for value in [None,True,'5',float('nan'),float('inf')]:
+    with self.assertRaises(ValueError):self.l.seek(value)
+ def test_seek_requires_jellyfin_track_and_duration(self):
+  with self.assertRaises(ValueError):self.l.seek(2)
+  with patch.object(player,'current_path',lambda:'http://localhost:8096/Audio/'+ID+'/stream'):
+   with self.assertRaises(ValueError):self.l.seek(2)
+ def test_queue_never_returns_stream_secrets(self):
+  queue=[{'id':17,'filename':'http://localhost:8096/Audio/'+ID+'/stream?ApiKey=secret','current':True},{'id':18,'filename':'https://example.com/private?token=secret'}]
+  with patch.object(player,'get',lambda p:queue):result=self.l.queue()
+  self.assertEqual(result['total'],2);self.assertTrue(result['items'][0]['current']);self.assertEqual(result['items'][0]['entry_id'],17);self.assertFalse(result['items'][1]['playable']);self.assertNotIn('secret',str(result));self.assertNotIn('filename',str(result))
+ def test_jump_validates_stable_entry_id(self):
+  queue=[{'id':17,'filename':'http://localhost:8096/Audio/'+ID+'/stream'}]
+  with patch.object(player,'get',lambda p:queue),patch.object(player,'set_') as setprop:
+   self.l.jump(17);self.assertEqual(setprop.call_args_list[0].args,('playlist-pos',0))
+   for entry in [True,'17',18]:
+    with self.assertRaises(ValueError):self.l.jump(entry)
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -1,5 +1,6 @@
 """Small, authenticated Jellyfin library view for the dashboard. Never returns keys or stream URLs."""
 import re
+import math
 import threading
 import time
 import urllib.parse
@@ -28,6 +29,67 @@ class Library:
         self.jf = Jellyfin()
         self.lock = threading.Lock()
         self.metadata = {}
+
+    def stream_id(self, path):
+        base, url = urllib.parse.urlsplit(self.jf.url), urllib.parse.urlsplit(path or '')
+        match = re.fullmatch(r'/Audio/([0-9a-fA-F]{32})/stream', url.path)
+        return match.group(1) if match and (url.scheme, url.netloc) == (base.scheme, base.netloc) else None
+
+    def playback_times(self):
+        def number(prop):
+            try:
+                value = player.get(prop)
+                return float(value) if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
+            except player.PlayerError:
+                return None
+        return number('time-pos'), number('duration')
+
+    def seek(self, seconds):
+        if type(seconds) not in (int, float) or not math.isfinite(seconds):
+            raise ValueError('Choose a valid playback position')
+        if not self.stream_id(player.current_path()):
+            raise ValueError('Play a Jellyfin song before seeking')
+        _, duration = self.playback_times()
+        if not duration:
+            raise ValueError('This song does not have a seekable duration yet')
+        position = max(0, min(float(seconds), duration))
+        player.seek(position)
+        return {'ok': True, 'position': position}
+
+    def queue(self, start=None):
+        entries = player.get('playlist') or []
+        current = next((i for i, e in enumerate(entries) if e.get('current')), 0)
+        try:
+            start = current if start is None else max(0, int(start))
+        except (TypeError, ValueError):
+            raise ValueError('Invalid queue page')
+        visible = entries[start:start + 30]
+        ids = [self.stream_id(e.get('filename')) for e in visible]
+        with self.lock:
+            needed = list(dict.fromkeys(i for i in ids if i and (i not in self.metadata or time.monotonic() - self.metadata[i][0] > 120)))
+        if needed:
+            for item in self.jf.get('/Items', userId=self.jf.user, Ids=','.join(needed), IncludeItemTypes='Audio', Limit=len(needed)).get('Items', []):
+                with self.lock:
+                    self.metadata[item['Id']] = (time.monotonic(), item_view(item))
+        result = []
+        for index, entry, iid in zip(range(start, start + len(visible)), visible, ids):
+            with self.lock:
+                cached = self.metadata.get(iid)
+            info = dict(cached[1]) if cached else {'name': 'Jellyfin track' if iid else 'Other media', 'artist': '', 'duration': 0, 'art': None}
+            result.append({**info, 'entry_id': entry.get('id'), 'index': index, 'current': bool(entry.get('current')), 'playable': bool(iid)})
+        return {'items': result, 'total': len(entries), 'current': current, 'start': start,
+                'next': start + len(visible) if start + len(visible) < len(entries) else None}
+
+    def jump(self, entry_id):
+        if type(entry_id) is not int:
+            raise ValueError('Invalid queue entry')
+        entries = player.get('playlist') or []
+        index = next((i for i, e in enumerate(entries) if e.get('id') == entry_id), None)
+        if index is None or not self.stream_id(entries[index].get('filename')):
+            raise ValueError('That song is no longer in the Jellyfin queue. Refresh the queue.')
+        player.set_('playlist-pos', index)
+        player.set_('pause', False)
+        return {'ok': True}
 
     def browse(self, query):
         kind = query.get('kind', 'artists')
@@ -71,11 +133,9 @@ class Library:
 
     def now(self):
         path = player.current_path()
-        base, url = urllib.parse.urlsplit(self.jf.url), urllib.parse.urlsplit(path or '')
-        match = re.fullmatch(r'/Audio/([0-9a-fA-F]{32})/stream', url.path)
-        if not match or (url.scheme, url.netloc) != (base.scheme, base.netloc):
+        iid = self.stream_id(path)
+        if not iid:
             return {'item': None}
-        iid = match.group(1)
         with self.lock:
             entry = self.metadata.get(iid)
         if not entry or time.monotonic() - entry[0] > 120:
@@ -86,7 +146,8 @@ class Library:
                 self.metadata[iid] = (time.monotonic(), item)
         else:
             item = entry[1]
-        return {'item': item, 'playing': player.is_playing()}
+        position, duration = self.playback_times()
+        return {'item': item, 'playing': player.is_playing(), 'position': position, 'duration': duration}
 
     def artwork(self, iid):
         valid_id(iid)

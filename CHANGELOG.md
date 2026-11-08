@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 — 2026-11-08
+
+### Added
+- Jellyfin playback progress and a seek slider on the Music screen, disabled when no seekable track is active.
+- Up next queue browsing, metadata and jumping by stable player entry ID. Stale entries are rejected instead of playing a different queue position.
+- Batched queue metadata lookup and same-origin artwork; private stream URLs and API keys remain on the Pi.
+
 ## 1.6.1 — 2026-11-08
 
 ### Fixed

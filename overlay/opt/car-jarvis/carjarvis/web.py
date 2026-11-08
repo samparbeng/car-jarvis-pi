@@ -279,6 +279,36 @@ def music_library_now(req):
         return {"item": None}
 
 
+@api.get("/api/music/queue")
+def music_queue(req):
+    try:
+        return music_library_view.queue(req.query.get("start"))
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    except Exception:
+        return 503, {"error": "The music queue is unavailable. Check the player and Jellyfin."}
+
+
+@api.post("/api/music/seek")
+def music_seek(req):
+    try:
+        return music_library_view.seek(req.body.get("seconds"))
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    except Exception:
+        return 503, {"error": "The player could not seek. Try again."}
+
+
+@api.post("/api/music/queue/play")
+def music_queue_play(req):
+    try:
+        return music_library_view.jump(req.body.get("entry_id"))
+    except ValueError as e:
+        return 409, {"error": str(e)}
+    except Exception:
+        return 503, {"error": "The player could not change tracks. Try again."}
+
+
 @api.get("/api/music/art")
 def music_library_art(req):
     try:
