@@ -463,7 +463,7 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 
 ## Versions and updates
 
-Current release: **1.8.1**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
+Current release: **1.9.0**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
 
 Each release has a number in `overlay/opt/car-jarvis/VERSION`, a scoped Git commit and a matching tag (`v1.6.0`, ...). Pi deployments also have timestamped rollback snapshots. A local commit/tag does not imply it has been pushed to GitHub.
 
@@ -650,3 +650,7 @@ The dashboard validates Host against the Pi hostname, localhost and current inte
 Password-free access is intentionally retained for this installation. Anyone with network access to the Pi can still use its dashboard APIs; CSRF/Host checks do not authenticate other LAN clients. Do not expose port 80 or management ports to the public internet. WEB_PASSWORD enables the existing optional dashboard login; HTTP Basic credentials require a trusted network or a separately configured HTTPS endpoint. No TLS, firewall or remote-access policy is silently claimed by these app controls.
 
 See [SECURITY.md](SECURITY.md) for the trust boundary, operational limits and private vulnerability reporting.
+
+### Connection recovery
+
+The dashboard checks the Pi locally, independently of internet access. If contact is lost it shows a reconnect banner, retries read-only health checks with backoff and refreshes after recovery. Requests have timeouts; identical in-flight requests are shared. Music, voice and other actions are not automatically replayed after a lost response, so check the current state before retrying an unconfirmed action. Preferences show Saved only after the Pi confirms them.

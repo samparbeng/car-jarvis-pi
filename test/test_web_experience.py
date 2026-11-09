@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+import concurrent.futures
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'overlay/opt/car-jarvis'))
@@ -17,6 +18,24 @@ class Request:
 
 
 class ApiTests(unittest.TestCase):
+    def setUp(self):
+        Path(web.PREFS_FILE).unlink(missing_ok=True)
+
+    def test_fast_health_has_no_backend_dependencies(self):
+        saved=web.try_json
+        def blocked(*args,**kwargs):raise AssertionError("Health probe must not call another service")
+        web.try_json=blocked
+        try:
+            state=web.dashboard_health(Request());self.assertIs(state['ok'],True);self.assertIn('version',state)
+        finally:web.try_json=saved
+
+    def test_concurrent_preferences_preserve_distinct_fields(self):
+        values={'layout':'drive','appearance':'manual','homeFocus':'music','density':'compact','history':'off','theme':'obsidian','clock':'24'}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
+            list(pool.map(lambda pair:web.set_prefs(Request(dict([pair]))),values.items()))
+        saved=web.get_prefs(Request())
+        for key,value in values.items():self.assertEqual(saved[key],value)
+
     def test_new_preferences_roundtrip(self):
         values={'layout':'drive','appearance':'auto','homeFocus':'music','density':'compact','history':'off'}
         self.assertEqual(web.set_prefs(Request(values)),values)

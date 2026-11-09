@@ -33,3 +33,5 @@ jobs:
         run: python3 test/test_headlights.py
       - name: Test dashboard headlight gate
         run: node test/test_headlights_ui.cjs
+      - name: Test request coordination and recovery
+        run: node test/test_dashboard_network.cjs

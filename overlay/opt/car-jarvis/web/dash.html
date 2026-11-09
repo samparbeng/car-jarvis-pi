@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="/vendor/dashboard-network-v1.js"></script>
+<link rel="stylesheet" href="/vendor/dashboard-network-v1.css">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -926,7 +928,7 @@
 </div>
         <div class="card span">
           <div class="label">Theme</div>
-          <div class="themes" id="themes"></div>
+          <div class="themes" id="themes"></div><div id="prefSaveStatus" role="status" aria-live="polite"></div>
           <button class="introControl" type="button" onclick="showCx5Intro(true)">Preview Mazda intro</button>
         </div>
         <div class="card span">
@@ -1120,8 +1122,16 @@ function cx5MiniValue(id, value, min, max, state = "") {
 }
 
 async function tick() {
+  if (document.hidden) return;
   let s;
-  try { s = await (await fetch("/api/car", {cache: "no-store"})).json(); }
+  try {
+    const response = await fetch("/api/car", {cache: "no-store"});
+    if (!response.ok) throw new Error("Car data unavailable");
+    s = await response.json();
+    const transitAge = Math.max(0, Number(response.jarvisElapsedMs || 0)) / 1000;
+    if (typeof s.age_s === "number") s.age_s += transitAge;
+    if (s.headlights && typeof s.headlights.age_s === "number") s.headlights.age_s += transitAge;
+  }
   catch (e) { s = {status: "Pi not reachable", units: imperial ? "imperial" : "metric", data: {}, age_s: null}; }
   renderObdDiagnostics(s);
   renderObdHeadlights(s);
@@ -1341,6 +1351,7 @@ async function runDiagAction(action) {
 
 // Slower: conversation, volume and the Pi's health.
 async function slow() {
+  if (document.hidden) return;
   let s, replied = false;
   try { const response = await fetch("/api/status", {cache:"no-store"}); replied = true; if (!response.ok) throw new Error("Status unavailable"); s = await response.json(); } catch (e) { diagnosticsUnavailable(replied); return; }
   renderVoiceDiagnostics(s);
@@ -1584,16 +1595,32 @@ function applyPrefs() {
   if (typeof chooseMap === "function") chooseMap(lastPos());
   if (map) { map.resize(); if (mapReady) setRoute(routeLine); }
 }
+let prefSaveBusy = false, prefGeneration = 0, prefLastWriteStarted = 0;
 async function setPref(key, value) {
-  prefs[key] = value;
-  if (key === "theme") prefs.appearance = "manual";
-  try { localStorage.setItem("dashPrefs", JSON.stringify(prefs)); } catch (e) {}
-  applyPrefs();
-  try { await post("/api/prefs", key === "theme" ? {[key]: value, appearance:"manual"} : {[key]: value}); } catch (e) {}
+  if (prefSaveBusy) return;
+  prefSaveBusy = true; prefGeneration++; prefLastWriteStarted = performance.now();
+  const controls = [...document.querySelectorAll(".themeBtn, .seg button")];
+  controls.forEach(b => b.disabled = true);
+  $("prefSaveStatus").textContent = "Saving to the Pi…";
+  try {
+    const response = await post("/api/prefs", key === "theme" ? {[key]: value, appearance:"manual"} : {[key]: value});
+    if (!response.ok) throw new Error("Preference was not saved");
+    const saved = await response.json();
+    if (saved[key] !== value) throw new Error("The Pi did not confirm that preference");
+    Object.assign(prefs, saved);
+    try { localStorage.setItem("dashPrefs", JSON.stringify(prefs)); } catch (e) {}
+    applyPrefs(); $("prefSaveStatus").textContent = "Saved on the Pi";
+  } catch (e) { $("prefSaveStatus").textContent = "Not saved. Your previous preference is unchanged."; }
+  finally { prefSaveBusy = false; controls.forEach(b => b.disabled = false); }
 }
 async function loadPrefs() {
+  if (document.hidden || prefSaveBusy) return;
+  const generation = prefGeneration;
   try {
-    const p = await (await fetch("/api/prefs", {cache: "no-store"})).json();
+    const response = await fetch("/api/prefs", {cache: "no-store"});
+    if (!response.ok) return;
+    const p = await response.json();
+    if (generation !== prefGeneration || prefSaveBusy || typeof response.jarvisStartedAt === "number" && response.jarvisStartedAt < prefLastWriteStarted) return;
     if (p.theme && JSON.stringify(Object.assign({}, prefs, p)) !== JSON.stringify(prefs)) {
       Object.assign(prefs, p);
       try { localStorage.setItem("dashPrefs", JSON.stringify(prefs)); } catch (e) {}
@@ -1752,6 +1779,7 @@ function renderNav() {
 }
 
 async function navTick() {
+  if (document.hidden) return;
   try { nav = await (await fetch("/api/nav/state", {cache: "no-store"})).json(); } catch (e) { nav = {}; }
   if (nav.error) nav = {};
   renderGpsDiagnostics(nav);
@@ -1960,10 +1988,13 @@ function clock() {
   $("clock").textContent = timeStr(n);
   $("date").textContent = n.toLocaleDateString([], {weekday: "short", month: "short", day: "numeric"});
 }
+window.addEventListener("jarvis:connected", () => { tick(); slow(); navTick(); loadPrefs(); });
+window.addEventListener("jarvis:disconnected", () => renderObdHeadlights(null));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); slow(); navTick(); loadPrefs(); } });
 clock(); setInterval(clock, 5000); drawTicks(); tick(); setInterval(tick, 1000); slow(); setInterval(slow, 4000);
 // Keep the tablet screen on while the dashboard is open, where the browser allows it.
 if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); }
 </script>
 <script src="/vendor/jarvis-experience-v1.js"></script>
-<dialog id="jfLibraryDialog" aria-labelledby="jfLibraryTitle"><div class="jfShell"><div class="jfLibraryHeader"><div><div class="jfEyebrow">JELLYFIN / YOUR MUSIC</div><h2 id="jfLibraryTitle">Music library</h2></div><button type="button" id="jfLibraryClose" aria-label="Close music library">Close ✕</button></div><form id="jfSearchForm"><label class="jfSearch"><span class="srOnly">Search music library</span><input id="jfLibrarySearch" type="search" placeholder="Search artists, albums or songs" autocomplete="off"><button type="submit">Search</button></label></form><div class="jfTabs" role="group" aria-label="Browse library by"><button data-jf-tab="artists">Artists</button><button data-jf-tab="albums">Albums</button><button data-jf-tab="songs">Songs</button><button data-jf-tab="playlists">Playlists</button><button data-jf-tab="queue">Up next</button></div><div class="jfContext"><button id="jfLibraryBack" type="button" hidden>← All music</button><span id="jfLibraryContext"></span><button id="jfPlaySelection" type="button" hidden>Play artist</button></div><div id="jfLibraryStatus" role="status" aria-live="polite"></div><div id="jfLibraryItems"></div><button id="jfLibraryMore" type="button" hidden>Load more</button><div class="jfFooter">Plays through the Pi’s selected audio output.</div></div></dialog></body>
+<dialog id="jfLibraryDialog" aria-labelledby="jfLibraryTitle"><div class="jfShell"><div class="jfLibraryHeader"><div><div class="jfEyebrow">JELLYFIN / YOUR MUSIC</div><h2 id="jfLibraryTitle">Music library</h2></div><button type="button" id="jfLibraryClose" aria-label="Close music library">Close ✕</button></div><form id="jfSearchForm"><label class="jfSearch"><span class="srOnly">Search music library</span><input id="jfLibrarySearch" type="search" placeholder="Search artists, albums or songs" autocomplete="off"><button type="submit">Search</button></label></form><div class="jfTabs" role="group" aria-label="Browse library by"><button data-jf-tab="artists">Artists</button><button data-jf-tab="albums">Albums</button><button data-jf-tab="songs">Songs</button><button data-jf-tab="playlists">Playlists</button><button data-jf-tab="queue">Up next</button></div><div class="jfContext"><button id="jfLibraryBack" type="button" hidden>← All music</button><span id="jfLibraryContext"></span><button id="jfPlaySelection" type="button" hidden>Play artist</button></div><div id="jfLibraryStatus" role="status" aria-live="polite"></div><div id="jfLibraryItems"></div><button id="jfLibraryMore" type="button" hidden>Load more</button><div class="jfFooter">Plays through the Pi’s selected audio output.</div></div></dialog><div id="piConnectionBanner" role="status" aria-live="polite" hidden><span id="piConnectionText">Connecting to the Pi…</span><button id="piConnectionRetry" type="button">Retry</button></div><div id="dashboardNotice" role="alert" hidden><span id="dashboardNoticeText"></span><button id="dashboardNoticeClose" type="button" aria-label="Dismiss notification">✕</button></div></body>
 </html>

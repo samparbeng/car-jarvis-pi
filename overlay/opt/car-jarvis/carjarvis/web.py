@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import urllib.error
 import urllib.parse
 
@@ -150,6 +151,7 @@ def nav_stop(req):
     return nav("/stop", {}, timeout=5)
 
 
+PREFS_LOCK = threading.Lock()
 PREFS_FILE = os.path.join(STATE_DIR, "dash.json")
 PREFS = {"layout": ("auto", "drive", "park"), "appearance": ("manual", "auto"), "homeFocus": ("vehicle", "music", "map"), "density": ("comfortable", "compact"), "history": ("on", "off"), "theme": ("graphite", "midnight", "canyon", "daylight", "glass", "obsidian", "cockpit"), "home": ("art", "map"), "clock": ("12", "24"), "online": ("on", "off"),
          "greeting": ("on", "off"), "memory": ("on", "off"), "ai": ("smart", "fast"),
@@ -164,13 +166,14 @@ def get_prefs(req):
 
 @api.post("/api/prefs")
 def set_prefs(req):
-    saved = read_json(PREFS_FILE, {}) or {}
-    for k, v in req.body.items():
-        if v not in PREFS.get(k, ()):
-            return 400, {"error": f"bad setting {k}"}
-        saved[k] = v
-    write_json_atomic(PREFS_FILE, saved)
-    return saved
+    with PREFS_LOCK:
+        saved = read_json(PREFS_FILE, {}) or {}
+        for k, v in req.body.items():
+            if v not in PREFS.get(k, ()):
+                return 400, {"error": f"bad setting {k}"}
+            saved[k] = v
+        write_json_atomic(PREFS_FILE, saved)
+        return saved
 
 
 @api.get("/api/memory")
@@ -382,6 +385,12 @@ def vehicle_history(req):
         result["arrival_notes"] = [f["text"] for f in memory.facts() if words.intersection(re.findall(r"[a-z]+",f["text"].lower()))][:3]
     result["engine"] = {"name": "SKYACTIV-G 2.5 naturally aspirated", "redline_rpm": 6500}
     return result
+
+
+@api.get("/api/health")
+def dashboard_health(req):
+    # Fast local reachability probe. No model, Bluetooth or internet calls.
+    return {"ok": True, "version": version()}
 
 
 @api.get("/api/security")

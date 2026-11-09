@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0 — 2026-11-08
+
+### Reliability
+- Fast LAN-only health checks, a reconnect banner, bounded exponential backoff and immediate refresh after connection recovery or browser resume.
+- Local API requests have timeouts and share identical in-flight work, preventing slow polls and repeated pending actions from piling up. Actions are never automatically retried after reconnecting.
+- Failed or unconfirmed actions show a visible notification. Preference changes are applied only after Pi acknowledgement; stale preference loads cannot overwrite an in-progress save.
+- Hidden dashboard tabs pause their main polls. Connection loss clears headlight confirmation immediately.
+
 ## 1.8.1 — 2026-11-08
 
 ### Fixed
@@ -16,6 +24,7 @@
 - The updater has one source file (`carjarvis/release.py`); setup and each install copy it to `/usr/local/lib`.
 - Removed seven unused dashboard files (five lighting SVGs of 1.6 MB each and the old Jellyfin library scripts).
 - `run-tests.sh` also runs the unit tests, including audio output, music library, headlights and HTTP checks.
+
 
 ## 1.8.0 — 2026-11-08
 
