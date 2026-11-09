@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.1 — 2026-11-08
+
+### Graphics
+- Redesigned vehicle status as a Mazda showcase with white CX-5 artwork, chrome branding, frosted instrument tiles, individual line icons and state indicators.
+- Driving guidance gains a directional navigation emblem and clearer visual hierarchy. Glass-family gauges gain layered instrument faces and sharper tick contrast.
+- Graphics follow the selected palette, including Daylight; telemetry freshness and hardware behavior are unchanged.
+
 ## 1.11.0 — 2026-11-08
 
 ### Cockpit
