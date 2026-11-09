@@ -199,14 +199,19 @@ def set_pref(key, value):
     write_json_atomic(PREFS_FILE, prefs)
 
 
-@intent(r"^(?:switch|change|set|go)(?: the)?(?: theme| look| colou?rs?)? to(?: the)? (\w+)(?: theme| mode| look)?$",
-        r"^(?:use|try)(?: the)? (\w+) (?:theme|mode|look)$", r"^(\w+) (?:theme|mode)$")
+THEME_NAMES = {"glass": "CX-5 Glass", "cockpit": "Midnight Cockpit", "obsidian": "Obsidian Glass"}
+
+
+# Up to two words, so "midnight cockpit" reaches its theme instead of plain Midnight.
+@intent(r"^(?:switch|change|set|go)(?: the)?(?: theme| look| colou?rs?)? to(?: the)? (\w+(?: \w+)?)(?: theme| mode| look)$",
+        r"^(?:switch|change|set|go)(?: the)?(?: theme| look| colou?rs?)? to(?: the)? (\w+(?: \w+)?)$",
+        r"^(?:use|try)(?: the)? (\w+(?: \w+)?) (?:theme|mode|look)$", r"^(\w+(?: \w+)?) (?:theme|mode)$")
 def set_theme(m, text):
     theme = THEMES.get(m.group(1))
     if not theme:
         return None
     set_pref("theme", theme)
-    return f"Switched to {theme.title()}."
+    return f"Switched to {THEME_NAMES.get(theme, theme.title())}."
 
 
 @intent(r"^(?:show|put|use) (?:the )?(map|live map|artwork|art|picture) on (?:the )?home(?: screen)?$")
@@ -403,7 +408,7 @@ COMMANDS = [
     ("Remembering", ["My name is Kojo", "Remember that my oil change is due in March", "Remember to buy milk",
                      "What do you remember", "Forget about the oil change", "Where were we"]),
     ("Screens and settings", ["Open YouTube, open music, show me the map, open settings",
-                              "Switch to the midnight theme", "Show the map on home", "Use 24-hour clock",
+                              "Switch to the midnight theme", "Switch to the cockpit theme", "Use the glass theme", "Show the map on home", "Use 24-hour clock",
                               "Turn off internet for maps", "Turn off the greeting", "Stop remembering conversations"]),
     ("Time and weather", ["What time is it", "What's the date", "Set a timer for 5 minutes", "How much time is left",
                           "What's the weather"]),

@@ -71,6 +71,11 @@ class OutputTests(unittest.TestCase):
         self.out.S.selection={'mode':'auto'};self.assertIn('CARD=X',self.out.choose_target()[0])
     def test_selected_unplugged_speaker_is_not_silently_changed(self):
         self.out.S.selection={'mode':'usb','usb_card':'missing'};self.assertIsNone(self.out.choose_target()[0])
+    def test_automatic_falls_back_when_preferred_speaker_is_swapped(self):
+        self.out.usb_cards=lambda _: [(2,'NEW','New USB speaker')]
+        self.out.bt_connected=lambda mac='': False
+        self.out.S.selection={'mode':'auto','usb_card':'missing'}
+        self.assertEqual(self.out.choose_target()[0],'plughw:CARD=NEW,DEV=0')
     def test_selected_car_mac_routes_to_that_device(self):
         Path(self.temp.name,'bt_device').write_text('AA:BB:CC:DD:EE:FF\n')
         self.out.S.selection={'mode':'bluetooth'};self.out.bt_connected=lambda mac:mac=='AA:BB:CC:DD:EE:FF'

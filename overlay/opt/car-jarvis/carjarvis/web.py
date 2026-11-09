@@ -50,7 +50,7 @@ api.get("/dash")(page("dash.html"))  # the tablet dashboard
 
 
 TYPES = {".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pbf": "application/x-protobuf",
-         ".png": "image/png", ".pmtiles": "application/octet-stream", ".woff2": "font/woff2", ".txt": "text/plain"}
+         ".png": "image/png", ".pmtiles": "application/octet-stream", ".woff2": "font/woff2"}
 
 
 def send_file(req, root, rest):
@@ -487,7 +487,10 @@ def audio_output(req):
     try:
         return http_json(local_url("OUTPUT_PORT", "/select"), req.body, timeout=5)
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read())
+        try:
+            return e.code, json.loads(e.read())
+        except ValueError:
+            return e.code, {"error": "Could not change the audio output"}
     except (OSError, ValueError):
         return 503, {"error": "Audio output service is unavailable"}
 

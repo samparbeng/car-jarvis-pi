@@ -37,38 +37,49 @@ def fingerprints(root):
 
 
 def affected(changed):
+    """Services to restart. Modules import each other (web loads music_library, obd loads headlights,
+    brain loads player...), so any Python change restarts every service: a hand-kept map goes stale
+    and leaves old code running after a "successful" update. Dashboard-only changes restart the web."""
     result = set()
-    mapping = {"web": "jarvis-web", "history": "jarvis-history", "history_store": "jarvis-history", "nav": "jarvis-nav", "obd": "jarvis-obd", "brain": "jarvis-brain", "listen": "jarvis-listen", "stt": "jarvis-stt", "tts": "jarvis-tts", "player": "jarvis-player", "output": "jarvis-output"}
     for name in changed:
-        p = Path(name)
-        if p.parts[0] == "web":
+        part = Path(name).parts[0]
+        if part == "carjarvis":
+            return sorted(SERVICES)
+        if part == "web":
             result.add("jarvis-web")
-        elif p.parts[0] == "carjarvis":
-            if p.stem in ("common", "audio", "wake", "llm", "memory", "system", "elm327", "kuksa", "jellyfin", "youtube"):
-                result.update(SERVICES)
-            elif p.stem in mapping:
-                result.add(mapping[p.stem])
-                if p.stem in ("history_store", "history"):
-                    result.update(("jarvis-web", "jarvis-nav"))
     return sorted(result)
 
 
 class Manager:
-    def __init__(self, app, backups, state=None, config=None, control=None, health=None):
+    def __init__(self, app, backups, state=None, config=None, control=None, health=None, settle=None):
         self.app, self.backups = Path(app).resolve(), Path(backups).resolve()
         self.state = Path(state) if state else None
         self.config = Path(config) if config else None
         self.control = control or self.systemctl
         self.health = health or self.check_health
+        # systemd says "active" the moment a service starts, so a service that crashes a few
+        # seconds later would pass. Healthy means healthy now and again after this many seconds.
+        self.settle = settle if settle is not None else (0 if health else 12)
+        self.restarts = {}
 
     @staticmethod
     def systemctl(action, units):
         if units:
             subprocess.run(["systemctl", action, *units], check=True)
 
+    @staticmethod
+    def restart_count(unit):
+        out = subprocess.run(["systemctl", "show", "-p", "NRestarts", "--value", unit],
+                             capture_output=True, text=True).stdout.strip()
+        return int(out) if out.isdigit() else 0
+
     def check_health(self, units):
         for unit in units:
             if subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode:
+                return False
+            # Restart=always hides a crash loop between restarts; any automatic restart since
+            # the update started counts as a failure.
+            if self.restart_count(unit) > self.restarts.get(unit, 0):
                 return False
         if "jarvis-web" in units:
             port = "80"
@@ -99,7 +110,7 @@ class Manager:
             compile(f.read_text(encoding="utf-8"), str(f), "exec")
         return source
 
-    def snapshot(self):
+    def snapshot(self, kind="release"):
         name = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+uuid.uuid4().hex[:6]
         self.backups.mkdir(parents=True, exist_ok=True, mode=0o700)
         dest = self.backups/name
@@ -126,7 +137,7 @@ class Manager:
                     source_db.backup(target_db)
                 finally:
                     source_db.close(); target_db.close()
-        (dest/"release.json").write_text(json.dumps({"created":time.time(), "version":(code/"VERSION").read_text().strip() if (code/"VERSION").exists() else "unknown", "complete":True}))
+        (dest/"release.json").write_text(json.dumps({"created":time.time(), "version":(code/"VERSION").read_text().strip() if (code/"VERSION").exists() else "unknown", "complete":True, "kind":kind}))
         return dest
 
     def replace(self, source):
@@ -151,22 +162,28 @@ class Manager:
                 shutil.rmtree(stage)
 
     def wait_health(self, units, seconds=30):
+        if self.health == self.check_health:
+            self.restarts = {u: self.restart_count(u) for u in units}
         deadline = time.monotonic()+seconds
         while True:
             if self.health(units):
-                return True
+                if not self.settle:
+                    return True
+                time.sleep(self.settle)
+                if self.health(units):
+                    return True
             if time.monotonic() >= deadline:
                 return False
             time.sleep(1)
 
-    def install(self, source, health_seconds=30):
+    def install(self, source, health_seconds=30, kind="release"):
         source = self.validate(source)
         before, after = fingerprints(self.app), fingerprints(source)
         changed = sorted(k for k in set(before)|set(after) if before.get(k) != after.get(k))
         if not changed:
             return {"changed":[], "backup":None}
         units = affected(changed)
-        backup = self.snapshot()
+        backup = self.snapshot(kind)
         try:
             self.control("stop", units)
             self.replace(source)
@@ -200,13 +217,23 @@ class Manager:
         releases=self.releases()
         if not releases:
             raise ValueError("No release backup exists")
-        name=name or releases[0]["name"]
+        if not name:
+            # The newest snapshot taken before an install, never the copy of the code a previous
+            # rollback replaced; otherwise a second rollback would put the broken code back.
+            regular = [r for r in releases if r.get("kind", "release") == "release"]
+            if not regular:
+                raise ValueError("No release backup exists")
+            name = regular[0]["name"]
         if name not in {r["name"] for r in releases}:
             raise ValueError("Unknown backup")
-        return self.install(self.backups/name/"code", health_seconds)
+        return self.install(self.backups/name/"code", health_seconds, kind="pre-rollback")
 
     def prune(self):
-        for info in self.releases()[3:]:
+        # Keep the three newest install snapshots and the newest pre-rollback copy.
+        releases = self.releases()
+        regular = [r for r in releases if r.get("kind", "release") == "release"]
+        other = [r for r in releases if r.get("kind", "release") != "release"]
+        for info in regular[3:] + other[1:]:
             p=self.backups/info["name"]
             if p.parent==self.backups and not p.is_symlink():
                 shutil.rmtree(p)
@@ -228,6 +255,11 @@ def main():
         if not args.source:parser.error("--source is required")
         source=manager.validate(args.source)
         result={"valid":True} if args.action=="check" else manager.install(source)
+    if args.action in ("install","rollback"):
+        # Keep the updater's own copy in step with the code it just installed (one source file).
+        installed=Path("/opt/car-jarvis/carjarvis/release.py")
+        if installed.is_file():
+            shutil.copyfile(installed,"/usr/local/lib/car-jarvis-release.py")
     print(json.dumps(result,indent=2))
 
 

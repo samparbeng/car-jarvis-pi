@@ -4,9 +4,9 @@
 # The first time, it also makes an SSH key on this PC (if there isn't one) and
 # puts it on the Pi, so it asks for the Pi password once; after that, updates
 # (and ssh car-jarvis.local) work without a password.
-param([switch]$FullInstall, [switch]$Rollback, [switch]$CheckOnly, [string]$Release = "")
+param([switch]$FullInstall, [switch]$Rollback, [switch]$CheckOnly, [string]$Release = "", [switch]$WorkingCopy)
 if (-not $FullInstall) {
-    & (Join-Path $PSScriptRoot 'safe-update-pi.ps1') -Rollback:$Rollback -CheckOnly:$CheckOnly -Release $Release
+    & (Join-Path $PSScriptRoot 'safe-update-pi.ps1') -Rollback:$Rollback -CheckOnly:$CheckOnly -Release $Release -WorkingCopy:$WorkingCopy
     exit $LASTEXITCODE
 }
 if ($Rollback -or $CheckOnly) { throw 'Use -Rollback / -CheckOnly without -FullInstall.' }
@@ -29,7 +29,7 @@ function Write-BuildInfo($root, $dest) {
     if (-not $commit) { return }
     $date = git -C $root log -1 --format=%cs
     $changed = git -C $root status --porcelain -- overlay setup.sh requirements.txt | Where-Object { $_ -notmatch "car-jarvis/BUILD$" }
-    $modified = if ($changed) { "yes" } else { "no" }
+    $modified = if ($changed -and $WorkingCopy) { "yes" } else { "no" }
     Set-Content -Path $dest -Value "commit=$commit", "date=$date", "modified=$modified" -Encoding ascii
 }
 
@@ -52,8 +52,16 @@ Write-Host "Copying Car Jarvis to $target ..."
 $stage = Join-Path $env:TEMP "car-jarvis-update"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $stage | Out-Null
-foreach ($item in "overlay", "setup.sh", "requirements.txt", "car-jarvis.conf.example", "README.md") {
-    Copy-Item -Recurse (Join-Path $here $item) $stage
+# From the commit, with Unix line endings (a CRLF setup.sh fails on the Pi), unless -WorkingCopy.
+$items = "overlay", "setup.sh", "requirements.txt", "car-jarvis.conf.example", "README.md"
+if ($WorkingCopy) {
+    foreach ($item in $items) { Copy-Item -Recurse (Join-Path $here $item) $stage }
+} else {
+    $dirty = git -C $here status --porcelain --untracked-files=all -- @items
+    if ($dirty) { Write-Host "Not committed, so not included (use -WorkingCopy to include):" -ForegroundColor Yellow; $dirty | ForEach-Object { Write-Host "  $_" } }
+    git -C $here -c core.autocrlf=false archive --format=tar -o (Join-Path $stage "release.tar") HEAD @items
+    tar -xf (Join-Path $stage "release.tar") -C $stage
+    Remove-Item (Join-Path $stage "release.tar")
 }
 ssh -n $target "mkdir -p ~/car-jarvis-pi"
 Write-BuildInfo $here (Join-Path $stage "overlay\opt\car-jarvis\BUILD")

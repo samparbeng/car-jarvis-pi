@@ -354,6 +354,8 @@ c_step app "Installing Car Jarvis services and config"
 rm -rf "$APP/carjarvis" "$APP/web"
 cp -r --no-preserve=mode,ownership,timestamps "$HERE/overlay/." /
 chmod 755 /usr/local/sbin/jarvis-* /usr/local/bin/jarvis
+# The updater runs from its own root-owned copy, so replacing the app code can't change it mid-update.
+install -D -m 644 "$APP/carjarvis/release.py" /usr/local/lib/car-jarvis-release.py
 live systemd-tmpfiles --create /etc/tmpfiles.d/car-jarvis.conf
 # Keep the system log across reboots (journald.conf.d/car-jarvis.conf), so the
 # end of a failed boot can still be read afterwards.

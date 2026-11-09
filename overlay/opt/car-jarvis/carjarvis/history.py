@@ -36,7 +36,7 @@ class Recorder:
 def main():
     store = Store(STATE_DIR)
     recorder = Recorder(store)
-    last_prune = 0
+    last_prune = last_services = 0
     log.info("local health history ready; 90-day retention; 10-second samples while engine runs")
     while True:
         try:
@@ -44,7 +44,11 @@ def main():
                 car = try_json(local_url("OBD_PORT", "/state"), timeout=3) or {}
                 nav = try_json(local_url("NAV_PORT", "/state"), timeout=3) or {}
                 recorder.process(car, nav)
-                store.service_events()
+                # Service records change a few times a year; checking memory.db every 5 seconds
+                # only wore the SD card.
+                if time.time()-last_services > 60:
+                    store.service_events()
+                    last_services = time.time()
                 if time.time()-last_prune > 3600:
                     store.prune()
                     last_prune = time.time()

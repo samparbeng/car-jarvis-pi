@@ -97,13 +97,11 @@ def choose_target():
     if mode.startswith("alsa:"):
         dev = setting("AUDIO_OUTPUT").strip()[5:]
         return dev, f"ALSA {dev}"
-    mac = str(read_json(os.path.join(STATE_DIR, "audio-output.json"), {}).get("bt_device", ""))
-    if not mac:
-        try:
-            with open(os.path.join(STATE_DIR, "bt_device")) as f:
-                mac = f.read().strip().upper()
-        except OSError:
-            mac = setting("BT_DEVICE").strip().upper()
+    try:
+        with open(os.path.join(STATE_DIR, "bt_device")) as f:
+            mac = f.read().strip().upper()
+    except OSError:
+        mac = setting("BT_DEVICE").strip().upper()
     if not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", mac):
         mac = ""
     if mode in ("bluetooth", "auto") and bt_connected(mac):
@@ -114,7 +112,10 @@ def choose_target():
             for idx, cid, name in usb_cards("p"):
                 if cid == selected:
                     return f"plughw:CARD={cid},DEV=0", f"USB: {name}"
-            return None, "selected USB speaker is unplugged"
+            # Chosen as "USB, this speaker": stay silent rather than play somewhere unexpected.
+            # In Automatic it's only a preference, so a swapped speaker still plays.
+            if mode == "usb":
+                return None, "selected USB speaker is unplugged"
         want = setting("USB_SPEAKER").strip().lower()
         cards = usb_cards("p")
         # The named speaker if it's plugged in; otherwise any, so a swapped speaker still plays,

@@ -400,17 +400,23 @@ Expand **Reconnect & restart** for targeted wake-listener, speech-recognition, O
 
 ## Dashboard themes and settings
 
-The gear icon on `/dash` opens Settings: five themes (Graphite, Midnight, Canyon, Daylight, CX-5 Glass), Home background (artwork or live map), 12- or 24-hour clock, Internet for maps, volume, Voice, Answers (Smarter or Faster local AI, Claude key), YouTube account, What Jarvis remembers, Make it yours (below), Voice & connections, and the Version. They're saved on the Pi, so every screen showing the dashboard matches (a few view choices, noted below, are kept per browser).
+The gear icon on `/dash` opens Settings: seven themes (Graphite, Midnight, Canyon, Daylight, CX-5 Glass, Obsidian Glass, Midnight Cockpit; say "switch to the cockpit theme"), Home background (artwork or live map), 12- or 24-hour clock, Internet for maps, volume, Voice, Answers (Smarter or Faster local AI, Claude key), YouTube account, What Jarvis remembers, Make it yours (below), Voice & connections, and the Version. They're saved on the Pi, so every screen showing the dashboard matches (a few view choices, noted below, are kept per browser).
 
 CX-5 Glass adds a white 2019 Mazda CX-5 render, smoked glass cards, cyan lighting and red accents. Select it in Settings or say "Hey Jarvis, switch to the glass theme" ("Mazda theme" also works). It uses the existing OBD readings and hides the vehicle art while the home map is shown. The light sweep and listening waveform respect reduced-motion preferences; the car image itself is static. Designed for a 2560 × 1600 Pixel Tablet in landscape. The theme also includes a skippable 1.8-second Mazda startup intro once per browser tab session, a Preview Mazda intro button in Settings, and a vehicle image in the theme picker. Automatic intro playback is skipped for reduced-motion users. The decorative Mazda emblem is AI-rendered, not an official logo file.
 
-The CX-5 Glass vehicle card defaults to the overhead view with forward headlight beams. Use the view buttons to return to the original angle; this choice is saved per browser. Preview headlights replays a decorative fade-on animation and does not indicate the actual car headlight state. SVG assets are served locally and work offline.
+The CX-5 Glass vehicle card defaults to the overhead view. Use the view buttons to return to the original angle; this choice is saved per browser. SVG assets are served locally and work offline.
 
-CX-5 Glass gauges: Home includes the speed/RPM dial; Drive adds a speed marker plus coolant, voltage and fuel arcs. Existing warning thresholds and unit settings remain in use. Gauges clear expired or unreachable readings, including battery voltage. The overhead Light preview selector offers off, low beam, high beam, left/right indicator and hazards; these are decorative manual previews, not OBD lighting telemetry. Reduced-motion users see steady lighting.
+The dashboard does not simulate headlights. Beam artwork is shown only for a fresh verified OBD headlight-on reading and is removed if the reading is off, stale, invalid or disconnected. The current standard-PID reader does not decode a verified 2019 CX-5 headlight signal, so headlight status is unavailable and the artwork stays off. A verified Mazda decoder is still needed; time of day, dashboard theme, engine state and voltage are not substitutes. No unverified manufacturer-specific diagnostic requests are sent.
+
+CX-5 Glass gauges: Home includes the speed/RPM dial; Drive adds a speed marker plus coolant, voltage and fuel arcs. Existing warning thresholds and unit settings remain in use. Gauges clear expired or unreachable readings, including battery voltage.
 
 In CX-5 Glass, the Drive screen now offers Speed and RPM focus buttons. The selected focus also appears on Home and is saved per browser. RPM focus has a 0–7,000 RPM visual scale with the SKYACTIV-G 2.5 non-turbo redline marked at 6,500 RPM and keeps speed as a secondary reading. No-data states clear both dial modes.
 
 Engine profile: 2019 SKYACTIV-G 2.5 naturally aspirated. Mazda lists a 6,500 RPM redline in its [2019 CX-5 specification deck, page 9](https://news.mazdausa.com/download/2019-Mazda-CX-5-Press-Kit-Spec-Deck.pdf). Both RPM arcs mark that zone, and RPM readouts change color at or above it. The visual scale remains 0–7,000 RPM; this scale endpoint is not the redline. No boost gauge is included.
+
+### Music screen
+
+The Music screen also shows current playback progress, a seek slider and an Up next button. Up next lists the current queue and lets you jump to a Jellyfin track; unavailable or replaced queue entries return an explicit error.
 
 ### Drive and Park layouts, Make it yours, trip history
 
@@ -457,7 +463,7 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 
 ## Versions and updates
 
-Current release: **1.8.0**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
+Current release: **1.8.1**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
 
 Each release has a number in `overlay/opt/car-jarvis/VERSION`, a scoped Git commit and a matching tag (`v1.6.0`, ...). Pi deployments also have timestamped rollback snapshots. A local commit/tag does not imply it has been pushed to GitHub.
 
@@ -468,9 +474,9 @@ Each release has a number in `overlay/opt/car-jarvis/VERSION`, a scoped Git comm
 
 ### Updating the Pi safely
 
-From 1.5, `.\update-pi.ps1` does a code-only update with syntax validation, a Pi-side snapshot, targeted service restarts and health checks. Failed health checks restore the previous code automatically. `.\update-pi.ps1 -CheckOnly` uploads and validates without installing. `.\update-pi.ps1 -Rollback` restores the latest code snapshot; `-Release <name>` chooses one. Current microphone settings, live configuration, models, Python environment and live databases stay in place during code rollback.
+From 1.5, `.\update-pi.ps1` does a code-only update with syntax validation, a Pi-side snapshot, service restarts and health checks. It installs the current commit exactly as committed (files that aren't committed are listed and left out; `-WorkingCopy` installs this folder as it is, and Settings then says so). Any Python change restarts every Jarvis service, since the modules load each other; dashboard-only changes restart just the web service. A service counts as healthy only if it's still running about 12 seconds later without having restarted. Failed health checks restore the previous code automatically. `.\update-pi.ps1 -CheckOnly` uploads and validates without installing. `.\update-pi.ps1 -Rollback` restores the code from before the last update (running it again doesn't bring the broken code back); `-Release <name>` chooses a snapshot. Current microphone settings, live configuration, models, Python environment and live databases stay in place during code rollback.
 
-On the Pi, `sudo jarvis-release list` lists snapshots; `sudo jarvis-release snapshot` creates a recovery snapshot. The last three release snapshots live under `/var/backups/car-jarvis/releases`, protected for root access. They include code and private recovery copies of configuration/JSON/SQLite state; these copies may contain older history than the live history retention window. Code rollback does not automatically restore those data copies. `-FullInstall` retains the previous full installer for dependency or service-definition changes; code-only updates do not install new packages or systemd units. The first install of 1.5 (with `-FullInstall`) adds the new history unit and updater helper.
+On the Pi, `sudo jarvis-release list` lists snapshots; `sudo jarvis-release snapshot` creates a recovery snapshot. The last three release snapshots live under `/var/backups/car-jarvis/releases`, protected for root access. They include code and private recovery copies of configuration/JSON/SQLite state; these copies may contain older history than the live history retention window. Code rollback does not automatically restore those data copies. `-FullInstall` retains the previous full installer for dependency or service-definition changes; code-only updates do not install new packages or systemd units. The first install of 1.5 (with `-FullInstall`) adds the new history unit and updater helper. The updater keeps its own copy at `/usr/local/lib/car-jarvis-release.py`, refreshed from `carjarvis/release.py` after each install.
 
 The updater and recorder were tested with isolated fixture databases and failure injection. Hardware-dependent vehicle data, GPS reception, automatic in-car transitions and manufacturer-specific signals still need a real-car test.
 
@@ -623,7 +629,7 @@ Tested on a Windows laptop in Docker, without a Pi:
 - **The desktop edition built with your real settings**: 16 minutes, 9.2 GB. A read-only inspection of that image passed every check: it boots to the desktop with automatic login as your user, has a 1920×1080 virtual screen, the VNC server is enabled, the Wi-Fi radio is switched on, your Wi-Fi networks and the hotspot are saved, the status report and persistent logs are on, the desktop's sound server is off, and everything from the Lite checks above still holds. Raspberry Pi's setup-wizard account is removed by its own service at first boot.
 - **Car side** (`test/test_car.py`, also run by `run-tests.sh`, 31 checks, all pass): the ELM327 parsing (single- and multi-frame trouble codes, non-CAN cars, supported-PID maps), MPG maths, and the whole path from a simulated car through `jarvis-obd` to the assistant's spoken answers, clearing codes with confirmation, trip logging and the dashboard API. The Bluetooth connection to a real adapter, real Mazda data, the car's hands-free mic, ACC shutdown and the ESP32 bridge haven't been tested with hardware.
 - `bash test/run-tests.sh` runs the real voice pipeline with the real models in a Python 3.13 container: Piper speaks "Hey Jarvis… what time is it?", that audio is fed in as a fake microphone, and it goes through wake word → speech-to-text → assistant → spoken reply. It also checks that the wake word ignores other sentences, the command routing for 20 phrases, volume control, and the status page's API (status, command, mic test). All 32 checks pass.
-- **Commands, memory, YouTube and the dashboard** (run with plain Python on the PC: `test/test_commands.py`, `test_memory.py`, `test_youtube.py`, `test_experience.py`, `test_web_experience.py`): every phrase on the dashboard's "What can I say?" list reaches a command, plus themes, services, Bluetooth, the two speech recognizers, car smarts, memory, YouTube parsing, layouts, history and the updater's rollback. All pass for 1.5.0.
+- **Commands, memory, YouTube and the dashboard** (`test/test_commands.py`, `test_memory.py`, `test_youtube.py`, `test_experience.py`, `test_web_experience.py`, `test_audio_output.py`, `test_music_library.py`, `test_headlights.py`, `test_http_security.py`; `run-tests.sh` runs them too): every phrase on the dashboard's "What can I say?" list reaches a command, plus themes, services, Bluetooth, the two speech recognizers, car smarts, memory, YouTube parsing, layouts, history, audio output choice, the Jellyfin library, headlight gating, the dashboard's request checks and the updater's rollback.
 - Every pinned download URL was fetched and its checksum matched. All shell scripts pass shellcheck.
 
 Only testable on the Pi with real hardware:
@@ -637,13 +643,7 @@ Only testable on the Pi with real hardware:
 - Since 1.4: Whisper, follow-ups and the new voices with a real voice in the car; mileage, parking spots, nearby search and Drive/Park switching with the real OBD adapter and GPS.
 - The SSH route (`setup.sh` on a live Pi): its install steps are the ones that ran in the image build, but the live-only parts (starting services, the audio self-test) haven't run on a Pi.
 
-### Headlight artwork and OBD telemetry
-
-The dashboard does not simulate headlights. Beam artwork is shown only for a fresh verified OBD headlight-on reading and is removed if the reading is off, stale, invalid or disconnected. The current standard-PID reader does not decode a verified 2019 CX-5 headlight signal, so headlight status is unavailable and the artwork stays off. A verified Mazda decoder is still needed; time of day, dashboard theme, engine state and voltage are not substitutes. No unverified manufacturer-specific diagnostic requests are sent.
-
-The Music screen also shows current playback progress, a seek slider and an Up next button. Up next lists the current queue and lets you jump to a Jellyfin track; unavailable or replaced queue entries return an explicit error.
-
-### Dashboard security boundary
+## Dashboard security
 
 The dashboard validates Host against the Pi hostname, localhost and current interface IPs; optional WEB_ALLOWED_HOSTS entries may name an explicit additional host (comma separated, no wildcard). Browser API requests from another origin are rejected. Requests are bounded to 64 KiB JSON objects and concurrent connections/read time are limited. Keys are sent to Jellyfin using authorization headers, not player URLs.
 

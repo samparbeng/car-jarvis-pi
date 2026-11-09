@@ -9,6 +9,7 @@ from pathlib import Path
 FIELDS = ("speed_kmh", "rpm", "coolant_c", "battery_v", "fuel_pct", "maf_gs", "lat", "lon")
 RETENTION_DAYS = 90
 MAX_SAMPLES = 100000
+_SCHEMA_READY = set()  # database paths already set up in this process
 
 
 def number(value):
@@ -30,15 +31,17 @@ class Store:
     def connect(self):
         self.root.mkdir(parents=True, exist_ok=True)
         con = sqlite3.connect(self.path, timeout=5)
-        self.path.chmod(0o600)
         con.row_factory = sqlite3.Row
-        con.executescript("""PRAGMA journal_mode=WAL;
+        if str(self.path) not in _SCHEMA_READY:
+            self.path.chmod(0o600)
+            con.executescript("""PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY, time REAL NOT NULL,
                 speed_kmh REAL,rpm REAL,coolant_c REAL,battery_v REAL,fuel_pct REAL,maf_gs REAL,lat REAL,lon REAL);
             CREATE INDEX IF NOT EXISTS sample_time ON samples(time);
             CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,time REAL NOT NULL,kind TEXT NOT NULL,
                 title TEXT NOT NULL,detail TEXT NOT NULL,unique_key TEXT UNIQUE);
             CREATE INDEX IF NOT EXISTS event_time ON events(time);""")
+            _SCHEMA_READY.add(str(self.path))
         try:
             with con:
                 yield con

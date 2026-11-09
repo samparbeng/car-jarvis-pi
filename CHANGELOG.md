@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.1 — 2026-11-08
+
+### Fixed
+- Pi updates restart every Jarvis service when any Python module changes. The old hand-kept map missed modules loaded by other services (music library, Bluetooth audio, headlights, player, speech), so an update could report success while old code kept running.
+- The update health check waits about 12 seconds and checks again, and fails a service that restarted itself, so a crash loop triggers the automatic rollback.
+- Running `-Rollback` twice no longer puts the broken code back: rollback restores the newest pre-update snapshot and keeps its own copy separately.
+- `update-pi.ps1` installs the current commit exactly as committed, with Unix line endings; uncommitted files are listed and left out (`-WorkingCopy` includes them). Settings' version card now matches what was installed.
+- In Automatic audio output, a preferred USB speaker that's been swapped falls back to any USB speaker again. An explicit "USB, this speaker" choice still stays silent rather than play elsewhere.
+- "Switch to the cockpit theme" and other two-word theme names work by voice, and the reply uses the theme's real name.
+- The audio output API reports a clear error instead of failing when the output service returns a non-JSON error.
+
+### Changed
+- The history service checks service records once a minute instead of every 5 seconds, and sets up its tables once per process (fewer SD card writes).
+- The updater has one source file (`carjarvis/release.py`); setup and each install copy it to `/usr/local/lib`.
+- Removed seven unused dashboard files (five lighting SVGs of 1.6 MB each and the old Jellyfin library scripts).
+- `run-tests.sh` also runs the unit tests, including audio output, music library, headlights and HTTP checks.
+
 ## 1.8.0 — 2026-11-08
 
 ### Security

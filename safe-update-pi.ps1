@@ -1,9 +1,13 @@
 # Code-only update with a Pi-side snapshot, health check and automatic rollback.
 # Existing settings, models, Python environment and live databases are preserved.
+# Installs the current commit (HEAD), exactly as committed: files that aren't committed, and
+# Windows line endings from this checkout, never reach the Pi. -WorkingCopy installs this folder's
+# files as they are instead (Settings then says "with changes not yet committed").
 param(
     [switch]$Rollback,
     [string]$Release = "",
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$WorkingCopy
 )
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
@@ -30,13 +34,31 @@ $intendedParent = [IO.Path]::GetFullPath((Join-Path $repoRoot 'work')) + [IO.Pat
 try {
     New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
     $appRoot = Join-Path $repoRoot 'overlay/opt/car-jarvis'
-    foreach ($part in @('carjarvis','web','VERSION')) { Copy-Item -LiteralPath (Join-Path $appRoot $part) -Destination $stageRoot -Recurse }
-    $commit = 'uncommitted'
-    if (Get-Command git -ErrorAction SilentlyContinue) {
-        $candidate = & git -C $repoRoot rev-parse --short HEAD 2>$null
-        if ($candidate -match '^[a-f0-9]+$') { $commit = $candidate }
+    $appPaths = @('overlay/opt/car-jarvis/carjarvis', 'overlay/opt/car-jarvis/web', 'overlay/opt/car-jarvis/VERSION')
+    $commit = & git -C $repoRoot rev-parse --short HEAD
+    if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[a-f0-9]+$') { throw 'This folder is not a git checkout; use -WorkingCopy' }
+    $dirty = & git -C $repoRoot status --porcelain --untracked-files=all -- @appPaths
+    if ($WorkingCopy) {
+        foreach ($part in @('carjarvis','web','VERSION')) { Copy-Item -LiteralPath (Join-Path $appRoot $part) -Destination $stageRoot -Recurse }
+        $modified = if ($dirty) { 'yes' } else { 'no' }
+    } else {
+        if ($dirty) {
+            Write-Host "Not included (not committed):" -ForegroundColor Yellow
+            $dirty | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+            Write-Host "Installing commit $commit. Commit them first, or use -WorkingCopy." -ForegroundColor Yellow
+        }
+        $archive = Join-Path $stageRoot 'release.tar'
+        & git -C $repoRoot -c core.autocrlf=false archive --format=tar -o $archive HEAD @appPaths
+        if ($LASTEXITCODE -ne 0) { throw 'Could not export the commit' }
+        & tar -xf $archive -C $stageRoot
+        if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the commit' }
+        Remove-Item -LiteralPath $archive
+        foreach ($part in @('carjarvis','web','VERSION')) { Move-Item -LiteralPath (Join-Path $stageRoot "overlay/opt/car-jarvis/$part") -Destination $stageRoot }
+        Remove-Item -LiteralPath (Join-Path $stageRoot 'overlay') -Recurse -Force
+        $modified = 'no'
     }
-    @("commit=$commit", "date=$([DateTime]::Now.ToString('yyyy-MM-dd'))", 'modified=yes') | Set-Content -LiteralPath (Join-Path $stageRoot 'BUILD') -Encoding ascii
+    $date = & git -C $repoRoot log -1 --format=%cs HEAD
+    @("commit=$commit", "date=$date", "modified=$modified") | Set-Content -LiteralPath (Join-Path $stageRoot 'BUILD') -Encoding ascii
     & ssh $target "mkdir -p $remoteStage"
     if ($LASTEXITCODE -ne 0) { throw 'Could not create remote staging directory' }
     foreach ($part in @('carjarvis','web','VERSION','BUILD')) {

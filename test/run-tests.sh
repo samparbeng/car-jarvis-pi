@@ -10,7 +10,7 @@ MSYS_NO_PATHCONV=1 docker run --rm --name car-jarvis-test \
     python:3.13-slim bash -c '
 set -e
 apt-get -qq update >/dev/null && apt-get -qq install -y curl unzip >/dev/null
-pip install -q --root-user-action=ignore --cache-dir /cache/pip numpy==2.5.4 onnxruntime==1.31.1 piper-tts==1.8.0 vosk==0.3.45 kuksa-client==0.6.0
+pip install -q --root-user-action=ignore --cache-dir /cache/pip numpy==2.5.4 onnxruntime==1.31.1 piper-tts==1.8.0 vosk==0.3.45 kuksa-client==0.6.0 dbus-fast==5.2.0
 eval "$(sed -n "/^OLLAMA_VERSION=/,/^STEPS=/p" /src/setup.sh | grep -v "^STEPS")"
 get() { [ -f "$2" ] && echo "$3  $2" | sha256sum -c --status || curl -fsSL -o "$2" "$1"; echo "$3  $2" | sha256sum -c --quiet; }
 get "$VOSK_URL" /cache/vosk.zip "$VOSK_SHA256"
@@ -29,4 +29,9 @@ mkdir -p /tmp/run /tmp/state /tmp/fake
 printf "WEB_PORT=8080\nLLM=off\nKUKSA=on\n" > /tmp/jarvis.conf
 export APP=/src/overlay/opt/car-jarvis JARVIS_MODELS=/models JARVIS_RUN=/tmp/run JARVIS_STATE=/tmp/state \
        JARVIS_CONF=/tmp/jarvis.conf JARVIS_FAKE_AUDIO=/tmp/fake PYTHONDONTWRITEBYTECODE=1
-python /src/test/test_pipeline.py && python /src/test/test_car.py'
+python /src/test/test_pipeline.py && python /src/test/test_car.py
+# The unit tests: commands, memory, YouTube, dashboard, audio output, music library, headlights,
+# HTTP request checks and the updater.
+for t in commands memory youtube experience web_experience audio_output music_library headlights http_security; do
+    echo "== test_$t"; JARVIS_CONF=/tmp/none.conf python /src/test/test_$t.py
+done'

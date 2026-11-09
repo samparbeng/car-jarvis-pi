@@ -127,6 +127,24 @@ class ReleaseTests(unittest.TestCase):
         with sqlite3.connect(backup/'recovery-data/test.db') as con:self.assertEqual(con.execute('SELECT value FROM sample').fetchone()[0],'kept')
         con.close()
 
+    def test_second_rollback_does_not_restore_broken_code(self):
+        self.manager.install(self.source)
+        self.manager.rollback(health_seconds=0)
+        self.assertEqual((self.app/'VERSION').read_text(),'old')
+        self.manager.rollback(health_seconds=0)
+        self.assertEqual((self.app/'VERSION').read_text(),'old')
+
+    def test_any_python_change_restarts_every_service(self):
+        from carjarvis.release import SERVICES, affected
+        self.assertEqual(affected(['carjarvis/music_library.py']),sorted(SERVICES))
+        self.assertEqual(affected(['carjarvis/headlights.py']),sorted(SERVICES))
+        self.assertEqual(affected(['web/dash.html']),['jarvis-web'])
+
+    def test_health_must_hold_after_settling(self):
+        states=iter([True,False,True,True]);self.manager.health=lambda u:next(states);self.manager.settle=0.01
+        with self.assertRaisesRegex(RuntimeError,'previous code restored'):self.manager.install(self.source,health_seconds=0)
+        self.assertEqual((self.app/'VERSION').read_text(),'old')
+
     def test_no_changes_no_restart(self):
         self.manager.install(self.app);self.assertEqual(self.calls,[])
 
