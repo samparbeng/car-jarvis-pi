@@ -437,7 +437,7 @@
     body::after { display:none; }
   }
 
-  /* CX-5 Glass: isolated to the selected theme; existing telemetry and controls stay shared. */
+  /* CX-5 Glass structure shared by all palettes; telemetry and controls stay shared. */
   :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) {
     --bg:#050c13; --card:#10222f; --card2:#142b39; --ink:239 249 255;
     --text:#eff9ff; --muted:#a4bbc9; --soft:#c8dce7; --accent:#91eaff;
@@ -445,52 +445,52 @@
     --line:#86dff52b; --edge:#86dff533; --edgeTop:#c6f5ff42;
     --glass:linear-gradient(145deg,#30556766,#0a1726b3); --radius:26px;
   }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .card,
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hmusic,
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) nav { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) nav a.on { color:#fff; background:linear-gradient(145deg,#a92e4666,#411d3044); }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) nav a.on::before { background:#ff4264; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .speedArc { filter:drop-shadow(0 0 3px #91eaff55); }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .rpmArc { stroke:#ff6884; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .tick.major { stroke:#c0f1ff; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) button:focus-visible,
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) a:focus-visible { outline:2px solid #91eaff; outline-offset:4px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .card,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hmusic,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) nav { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) nav a.on { color:#fff; background:linear-gradient(145deg,#a92e4666,#411d3044); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) nav a.on::before { background:#ff4264; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .speedArc { filter:drop-shadow(0 0 3px #91eaff55); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .rpmArc { stroke:#ff6884; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .tick.major { stroke:#c0f1ff; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) button:focus-visible,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) a:focus-visible { outline:2px solid #91eaff; outline-offset:4px; }
   .cx5Hero, .cx5Wave { display:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Hero { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:0; flex:1; position:relative; overflow:hidden; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Hero { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:0; flex:1; position:relative; overflow:hidden; }
   .cx5Hero .model { align-self:flex-start; padding:16px 20px 0; z-index:1; }
   .cx5Hero .model b { display:block; font-size:clamp(20px,2.6vw,38px); font-weight:450; letter-spacing:-.03em; }
   .cx5Hero .model span { display:block; margin-top:8px; color:var(--muted); font-size:12px; letter-spacing:.16em; }
   .cx5Hero img { display:block; width:100%; max-height:70%; object-fit:contain; position:relative; z-index:1; filter:drop-shadow(0 20px 12px #0008); }
   .cx5Hero::before { content:""; position:absolute; width:90%; height:25%; left:5%; bottom:12%; background:radial-gradient(ellipse,#77deff24,transparent 70%); }
   .cx5Hero::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(110deg,transparent 35%,#8fefff0d 50%,transparent 65%); transform:translateX(-110%); animation:cx5Sweep 10s linear infinite; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Wave { display:flex; height:36px; gap:5px; align-items:center; margin-bottom:16px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Wave { display:flex; height:36px; gap:5px; align-items:center; margin-bottom:16px; }
   .cx5Wave i { display:block; height:var(--h); width:3px; border-radius:3px; background:var(--accent); opacity:.35; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.listening .cx5Wave i { opacity:1; animation:cx5Listen 1s var(--delay) ease-in-out infinite; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .bigOrb { border-color:var(--accent); }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.listening .bigOrb { background:var(--accent); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) body.listening .cx5Wave i { opacity:1; animation:cx5Listen 1s var(--delay) ease-in-out infinite; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .bigOrb { border-color:var(--accent); }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) body.listening .bigOrb { background:var(--accent); }
   @keyframes cx5Sweep { to { transform:translateX(110%); } }
   @keyframes cx5Listen { 50% { transform:scaleY(.25); } }
   @media(min-width:861px) {
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #home { grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr); gap:16px; padding:14px 18px 16px; grid-template-rows:minmax(0,1fr) auto; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hleft,
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hjarvis,
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hcenter { border:1px solid var(--edge); border-radius:26px; background:var(--glass),#0b1925d9; box-shadow:inset 0 1px 0 var(--edgeTop),0 18px 35px #0004; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hleft { padding:clamp(16px,2vw,30px); gap:clamp(18px,4vh,44px); justify-content:space-evenly; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeed { font-size:clamp(76px,10vw,160px); font-weight:250; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hcenter { flex-direction:column; align-items:center; padding:12px; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hcenter .plate { width:100%; flex:none; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hjarvis { padding:24px; justify-content:center; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hbar { border:1px solid var(--edge); border-radius:22px; padding:8px 20px; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.homeMap .hcenter { background:#081622aa; justify-content:flex-start; align-self:start; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #home { grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr); gap:16px; padding:14px 18px 16px; grid-template-rows:minmax(0,1fr) auto; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hleft,
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hjarvis,
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hcenter { border:1px solid var(--edge); border-radius:26px; background:var(--glass),#0b1925d9; box-shadow:inset 0 1px 0 var(--edgeTop),0 18px 35px #0004; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hleft { padding:clamp(16px,2vw,30px); gap:clamp(18px,4vh,44px); justify-content:space-evenly; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hspeed { font-size:clamp(76px,10vw,160px); font-weight:250; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hcenter { flex-direction:column; align-items:center; padding:12px; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hcenter .plate { width:100%; flex:none; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hjarvis { padding:24px; justify-content:center; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hbar { border:1px solid var(--edge); border-radius:22px; padding:8px 20px; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) body.homeMap .hcenter { background:#081622aa; justify-content:flex-start; align-self:start; }
   }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) body.homeMap .cx5Hero { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) body.homeMap .cx5Hero { display:none; }
   @media(max-width:860px) {
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Hero { display:none; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Wave { margin-bottom:6px; height:24px; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Hero { display:none; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Wave { margin-bottom:6px; height:24px; }
   }
   @media(prefers-reduced-motion:reduce) {
     .cx5Hero::after, .cx5Wave i { animation:none!important; }
-    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .orb { animation:none!important; }
+    :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .orb { animation:none!important; }
   }
 
 
@@ -505,12 +505,12 @@
   .introLine { width:180px; height:2px; margin:0 auto 24px; background:linear-gradient(90deg,transparent,#ff4264,transparent); }
   #cx5Intro button { min-width:160px; }
   .introControl { display:none; margin-top:16px; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .introControl { display:inline-grid; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .introControl { display:inline-grid; }
   .themePreview { display:block; position:relative; }
   .themePreview img { position:absolute; inset:15% 8%; width:84%; height:70%; object-fit:contain; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #carPill[data-link="live"] { border-color:#88dfbb66; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #carPill[data-link="searching"] { border-color:#ffd08066; color:#ffd080; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #carPill[data-link="offline"] { border-style:dashed; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #carPill[data-link="live"] { border-color:#88dfbb66; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #carPill[data-link="searching"] { border-color:#ffd08066; color:#ffd080; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #carPill[data-link="offline"] { border-style:dashed; }
   @keyframes cx5Reveal { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
   @media(prefers-reduced-motion:reduce) { #cx5Intro[open] .introArt { animation:none; } }
   @media(max-height:500px) { .introArt img { width:130px; margin:0 auto 4px; } .introArt p { margin:10px 0; } .introLine { margin-bottom:12px; } }
@@ -524,7 +524,7 @@
   .cx5Views button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); background:#8fefff12; }
   .cx5LightPreview { position:relative; z-index:2; flex:none; min-height:44px; font-size:12px; color:var(--muted); border:0; box-shadow:none; background:transparent; padding:0 14px; margin-bottom:6px; }
   .cx5LightPreview[hidden] { display:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5Hero[data-view="overhead"]::after { animation:none; background:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Hero[data-view="overhead"]::after { animation:none; background:none; }
 
 
   .cx5LightingControls { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; z-index:2; flex:none; padding:0 8px 10px; }
@@ -535,33 +535,33 @@
 
 
   .cx5HomeDial, .cx5MiniGauge { display:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5HomeDial { display:block; width:100%; min-height:0; height:clamp(170px,33vh,320px); flex:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hleft { gap:12px; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeedRow .hspeed,
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeedRow .hunit { display:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .hspeedRow { justify-content:center; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5MiniGauge { display:block; width:100%; height:clamp(44px,10vh,90px); flex:1; min-height:36px; margin:4px 0; overflow:visible; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5HomeDial { display:block; width:100%; min-height:0; height:clamp(170px,33vh,320px); flex:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hleft { gap:12px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hspeedRow .hspeed,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hspeedRow .hunit { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .hspeedRow { justify-content:center; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5MiniGauge { display:block; width:100%; height:clamp(44px,10vh,90px); flex:1; min-height:36px; margin:4px 0; overflow:visible; }
   .cx5MiniGauge path { fill:none; stroke-width:5; stroke-linecap:round; }
   .cx5MiniGauge .miniTrack { stroke:#91eaff17; }
   .cx5MiniGauge .miniFill { stroke:var(--accent); transition:stroke-dasharray .4s ease-out; }
   .cx5MiniGauge text { font:7px system-ui; fill:var(--muted); }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #drive .grid .bar { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #drive .grid .bar { display:none; }
   .speedNeedle { display:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .speedNeedle { display:block; transition:transform .4s ease-out; }
-  @media(max-height:600px) and (min-width:861px) { :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5HomeDial { height:28vh; } }
-  @media(max-width:860px) { :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .cx5HomeDial { height:180px; } }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .speedNeedle { display:block; transition:transform .4s ease-out; }
+  @media(max-height:600px) and (min-width:861px) { :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5HomeDial { height:28vh; } }
+  @media(max-width:860px) { :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5HomeDial { height:180px; } }
   @media(prefers-reduced-motion:reduce) { .speedNeedle, .miniFill, .fill { transition:none!important; } }
 
 
   .tachSlot, .gaugeModes { display:none; }
   .dialPresentation, .dialPresentation .dialSlot, .cx5HomeDial .dialSlot { height:100%; min-height:0; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) #drive .dialCard { grid-template-rows:auto minmax(0,1fr) auto; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .gaugeModes { display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #drive .dialCard { grid-template-rows:auto minmax(0,1fr) auto; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .gaugeModes { display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
   .gaugeModes button { min-height:44px; min-width:88px; padding:0 14px; font-size:13px; }
   .gaugeModes button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"])[data-gauge-focus="rpm"] .dialPresentation .dialSlot,
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"])[data-gauge-focus="rpm"] .cx5HomeDial .dialSlot { display:none; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"])[data-gauge-focus="rpm"] .tachSlot { display:block; height:100%; min-height:0; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"])[data-gauge-focus="rpm"] .dialPresentation .dialSlot,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"])[data-gauge-focus="rpm"] .cx5HomeDial .dialSlot { display:none; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"])[data-gauge-focus="rpm"] .tachSlot { display:block; height:100%; min-height:0; }
   .tachNeedle { transition:transform .4s ease-out; }
   @media(prefers-reduced-motion:reduce) { .tachNeedle { transition:none; } }
 
@@ -569,9 +569,9 @@
   .gaugeRedlineNote { color:var(--muted); font-size:11px; align-self:center; padding:0 8px; }
   .gaugeModes { flex-wrap:wrap; }
   .rpmRedZone { display:none; opacity:.65; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .rpmRedZone { display:block; }
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .dial [data-v="rpm"].bad,
-  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"]) .dial [data-v="tachRpm"].bad { fill:var(--bad)!important; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .rpmRedZone { display:block; }
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .dial [data-v="rpm"].bad,
+  :root:is([data-theme="glass"],[data-theme="obsidian"],[data-theme="cockpit"],[data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .dial [data-v="tachRpm"].bad { fill:var(--bad)!important; }
 
 
   .diagHeading { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
@@ -601,6 +601,7 @@
 
 </style>
 <link rel="stylesheet" href="/vendor/jarvis-experience-v1.css">
+<link rel="stylesheet" href="/vendor/glass-palettes-v1.css">
 <link rel="stylesheet" href="/vendor/obsidian-v1.css">
 <link rel="stylesheet" href="/vendor/midnight-cockpit-v2.css">
 <link rel="stylesheet" href="/vendor/audio-settings-v2.css">
@@ -1467,10 +1468,10 @@ const THEMES = {
  cockpit:{name:"Midnight Cockpit",note:"Rear-view CX-5 · blue / violet · live gauges",flavor:"dark"},
   obsidian: {name:"Obsidian Glass",note:"Smoked glass · metallic dials · cyan / red",flavor:"dark"},
   glass: {name: "CX-5 Glass", note: "White Mazda · cyan glass · red accents", flavor: "dark"},
-  graphite: {name: "Graphite", note: "Silver light on black", flavor: "dark"},
-  midnight: {name: "Midnight", note: "Deep blue night", flavor: "dark"},
-  canyon: {name: "Canyon", note: "Warm amber light", flavor: "dark"},
-  daylight: {name: "Daylight", note: "Bright, for sunny days", flavor: "light"},
+  graphite: {name: "Graphite", note: "CX-5 glass · silver on graphite", flavor: "dark"},
+  midnight: {name: "Midnight", note: "CX-5 glass · deep blue / ice", flavor: "dark"},
+  canyon: {name: "Canyon", note: "CX-5 glass · warm copper / amber", flavor: "dark"},
+  daylight: {name: "Daylight", note: "CX-5 glass · pearl white / blue", flavor: "light"},
 };
 let prefs = {theme: "graphite", home: "art", clock: "12", online: "on", greeting: "on", memory: "on", ai: "smart", voice: "alan", pace: "normal"};
 const timeStr = d => d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", hour12: prefs.clock !== "24"});
@@ -1526,7 +1527,7 @@ function closeCx5Intro() {
   if ($("cx5Intro").open) $("cx5Intro").close();
 }
 function showCx5Intro(replay = false) {
-  if (!["glass","obsidian","cockpit"].includes(activeTheme()) || document.body.dataset.layout === "drive" || moving || document.hidden || !replay && location.hash && location.hash !== "#home") return;
+  if (!["glass","obsidian","cockpit","graphite","midnight","canyon","daylight"].includes(activeTheme()) || document.body.dataset.layout === "drive" || moving || document.hidden || !replay && location.hash && location.hash !== "#home") return;
   if (!replay) {
     if (cx5IntroShown || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     try { if (sessionStorage.getItem("cx5IntroShown")) return; sessionStorage.setItem("cx5IntroShown", "1"); } catch (e) {}
@@ -1588,7 +1589,7 @@ function applyPrefs() {
   document.querySelectorAll(".themeBtn").forEach(b => b.classList.toggle("on", b.dataset.theme === prefs.theme));
   document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.classList.toggle("on", prefs[g.dataset.pref] === b.dataset.v)));
   document.body.classList.toggle("homeMap", prefs.home === "map" || !!tripNow);
-  if (!["glass","obsidian","cockpit"].includes(effectiveTheme)) closeCx5Intro();
+  if (!["glass","obsidian","cockpit","graphite","midnight","canyon","daylight"].includes(effectiveTheme)) closeCx5Intro();
   else showCx5Intro();
   if (window.JarvisExperience) window.JarvisExperience.apply();
   clock();
@@ -1628,7 +1629,7 @@ async function loadPrefs() {
     }
   } catch (e) {}
 }
-$("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="themeBtn" data-theme="${k}" onclick="setPref('theme', '${k}')"><span class="themePreview">${sceneSvg(k, 'class="thumb"')}${["glass","obsidian","cockpit"].includes(k) ? '<img src="/vendor/cx5-white-v1.png" alt="" width="1792" height="896">' : ""}</span><span class="n">${t.name}</span><span class="d">${t.note}</span></button>`).join("");
+$("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="themeBtn" data-theme="${k}" onclick="setPref('theme', '${k}')"><span class="themePreview">${sceneSvg(k, 'class="thumb"')}${["glass","obsidian","cockpit","graphite","midnight","canyon","daylight"].includes(k) ? '<img src="/vendor/cx5-white-v1.png" alt="" width="1792" height="896">' : ""}</span><span class="n">${t.name}</span><span class="d">${t.note}</span></button>`).join("");
 document.querySelectorAll(".seg").forEach(g => g.querySelectorAll("button").forEach(b => b.addEventListener("click", () => setPref(g.dataset.pref, b.dataset.v))));
 
 // ---------------------------------------------------------------- map and navigation

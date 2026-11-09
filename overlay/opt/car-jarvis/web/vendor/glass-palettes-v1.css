@@ -1,0 +1,26 @@
+/* CX-5 Glass family: shared artwork and geometry, palette-specific materials. */
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]){--radius:26px;--cx-panel:color-mix(in srgb,var(--card) 88%,transparent);--cx-nav:color-mix(in srgb,var(--accent) 18%,transparent);--cx-rpm:var(--accent);--cx-tick:var(--soft);--cx-track:rgb(var(--ink) / .12);--cx-glow:color-mix(in srgb,var(--accent) 25%,transparent)}
+:root[data-theme="graphite"]{--bg:#050607;--card:#14171b;--card2:#1c2026;--ink:241 244 248;--text:#f1f4f8;--muted:#a0a9b5;--soft:#cbd4df;--accent:#d2deed;--on-accent:#10151c;--amb:170 190 216;--line:#cbd9eb28;--edge:#cbd9eb36;--edgeTop:#f3f7ff48;--glass:linear-gradient(145deg,#8293aa30,#131820b3);--cx-rpm:#aabed8}
+:root[data-theme="midnight"]{--bg:#040712;--card:#0d172c;--card2:#13213b;--ink:238 243 253;--text:#eef3fd;--muted:#9eafd0;--soft:#c3d2ef;--accent:#9cbcff;--on-accent:#050914;--amb:110 150 255;--line:#9cbcff2b;--edge:#9cbcff38;--edgeTop:#d4e2ff48;--glass:linear-gradient(145deg,#37568e60,#0a1229b3);--cx-rpm:#a69aff}
+:root[data-theme="canyon"]{--bg:#0b0807;--card:#211710;--card2:#2b1e16;--ink:246 236 226;--text:#f6ece2;--muted:#bba495;--soft:#e2c7b2;--accent:#e9aa78;--on-accent:#140c08;--amb:235 160 105;--line:#e9aa782b;--edge:#e9aa7838;--edgeTop:#ffe1be48;--glass:linear-gradient(145deg,#88512e60,#21120cb3);--cx-rpm:#f0b26a}
+:root[data-theme="daylight"]{--bg:#eceae4;--card:#ffffff;--card2:#f7f6f2;--ink:27 31 36;--text:#1b1f24;--muted:#58616d;--soft:#3f4b5b;--accent:#1f5c96;--on-accent:#fff;--amb:31 92 150;--ok:#197442;--warn:#8b5900;--bad:#b72835;--line:#29435d20;--edge:#29435d30;--edgeTop:#ffffffed;--glass:linear-gradient(145deg,#ffffffec,#eef2f6d9);--cx-panel:#f6f7f8e8;--cx-rpm:#7d3d70;--cx-track:#264c722b}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) :is(.hleft,.hcenter,.hjarvis){background:var(--glass),var(--cx-panel)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) body.homeMap .hcenter{background:var(--glass),var(--cx-panel)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) nav a.on{color:var(--text);background:var(--cx-nav)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) nav a.on::before{background:var(--accent)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) :is(button,a):focus-visible{outline-color:var(--accent)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .speedArc{filter:drop-shadow(0 0 3px var(--cx-glow))}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) :is(.rpmArc,.tachArc){stroke:var(--cx-rpm)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .tachNeedle path{fill:var(--cx-rpm)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .speedNeedle path{fill:var(--accent)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .tick.major{stroke:var(--cx-tick)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5MiniGauge .miniTrack{stroke:var(--cx-track)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Hero::before{background:radial-gradient(ellipse,var(--cx-glow),transparent 70%)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Hero::after{background:linear-gradient(110deg,transparent 35%,color-mix(in srgb,var(--accent) 6%,transparent) 50%,transparent 65%)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .cx5Views button[aria-pressed="true"]{background:var(--cx-nav)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) #cx5Intro{color:var(--text);background:var(--glass),var(--card);border-color:var(--edge)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .introArt p{color:var(--muted)}
+:root:is([data-theme="graphite"],[data-theme="midnight"],[data-theme="canyon"],[data-theme="daylight"]) .introLine{background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+:root[data-theme="daylight"] #carPill[data-link="searching"]{color:var(--warn);border-color:var(--warn)}
+:root[data-theme="daylight"] .tick{stroke:#64758a}
+:root[data-theme="daylight"] .track{stroke:#294b6c26}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0 — 2026-11-08
+
+### Graphics
+- Graphite, Midnight, Canyon and Daylight now share CX-5 Glass cards, white Mazda artwork, vehicle viewpoints, startup graphics, speed/RPM dials and mini gauges.
+- Each palette keeps its own coordinated surfaces, highlights, gauge colors and navigation accents; Daylight uses pearl glass with dark, readable instrumentation.
+- Theme previews show the Mazda artwork for every Glass palette. Verified OBD headlight gating is unchanged.
+
 ## 1.9.0 — 2026-11-08
 
 ### Reliability
