@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0 — 2026-11-08
+
+### Cockpit
+- Vehicle status panel shows fresh OBD connection, engine RPM, coolant, electrical voltage, microphone input and selected audio output. Stale/missing readings expire rather than remain green; this is not a vehicle safety certification.
+- Focused driving layout shows next-turn distance, instruction, remaining trip and connection status. Home animations and music browsing are suppressed in Drive; existing motion detection and stationary hysteresis remain authoritative.
+- The status panel closes when driving mode activates. No hardware tests or vehicle commands run automatically.
+
 ## 1.10.0 — 2026-11-08
 
 ### Graphics

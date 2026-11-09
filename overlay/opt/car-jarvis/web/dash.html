@@ -602,6 +602,7 @@
 </style>
 <link rel="stylesheet" href="/vendor/jarvis-experience-v1.css">
 <link rel="stylesheet" href="/vendor/glass-palettes-v1.css">
+<link rel="stylesheet" href="/vendor/cockpit-status-v1.css">
 <link rel="stylesheet" href="/vendor/obsidian-v1.css">
 <link rel="stylesheet" href="/vendor/midnight-cockpit-v2.css">
 <link rel="stylesheet" href="/vendor/audio-settings-v2.css">
@@ -666,6 +667,7 @@
       <div class="headLeft"><a class="obsidianBrand" href="#home" aria-label="Jarvis home"><img src="/vendor/mazda-chrome-v1.png" alt="Mazda"><span>JARVIS<small>CX-5 / SKYACTIV-G 2.5</small></span></a><button id="backBtn" onclick="goBack()" aria-label="Back"><svg><use href="#i-back"/></svg></button>
       <div class="when"><span id="clock">--:--</span><span id="date"></span><span id="outside"></span></div></div>
       <div class="pills">
+        <button id="vehicleStatusOpen" type="button" aria-haspopup="dialog">Vehicle status</button>
         <span class="pill" id="layoutPill">Auto · speed unknown</span>
         <span class="pill" id="listenPill"><span id="listenText">Say “Hey Jarvis”</span></span>
         <span class="pill" id="carPill"><i></i><span id="carText">Car: …</span></span>
@@ -1248,6 +1250,7 @@ async function tick() {
   $("hGreet").textContent = s.listening ? "I'm listening…" : "Need any help?";
   $("heardText").textContent = s.heard || "Listening…";
   if (window.JarvisExperience) window.JarvisExperience.car(s);
+  if (window.JarvisCockpit) window.JarvisCockpit.car(s);
 }
 
 // Diagnostics consume the existing status APIs; tests and restarts happen only on a button press.
@@ -1356,6 +1359,7 @@ async function slow() {
   let s, replied = false;
   try { const response = await fetch("/api/status", {cache:"no-store"}); replied = true; if (!response.ok) throw new Error("Status unavailable"); s = await response.json(); } catch (e) { diagnosticsUnavailable(replied); return; }
   renderVoiceDiagnostics(s);
+  if (window.JarvisCockpit) window.JarvisCockpit.status(s);
   const o = s.output;
   $("outName").textContent = !o ? "Audio output service down" : o.device ? "Audio output: " + o.output + (o.output === "Bluetooth" && s.bluetooth?.name ? " · " + s.bluetooth.name : "") : "Waiting for audio output · " + o.output;
   put("output", o ? esc(o.output) : "");
@@ -1785,6 +1789,7 @@ async function navTick() {
   if (nav.error) nav = {};
   renderGpsDiagnostics(nav);
   if (window.JarvisExperience) window.JarvisExperience.nav(nav);
+  if (window.JarvisCockpit) window.JarvisCockpit.nav(nav);
   tripNow = nav.trip || null;
   document.body.classList.toggle("homeMap", prefs.home === "map" || !!tripNow);
   const key = tripNow ? JSON.stringify([tripNow.dest, tripNow.source, tripNow.rerouting]) : "";
@@ -1997,5 +2002,6 @@ clock(); setInterval(clock, 5000); drawTicks(); tick(); setInterval(tick, 1000);
 if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); }
 </script>
 <script src="/vendor/jarvis-experience-v1.js"></script>
+<script src="/vendor/cockpit-status-v1.js"></script>
 <dialog id="jfLibraryDialog" aria-labelledby="jfLibraryTitle"><div class="jfShell"><div class="jfLibraryHeader"><div><div class="jfEyebrow">JELLYFIN / YOUR MUSIC</div><h2 id="jfLibraryTitle">Music library</h2></div><button type="button" id="jfLibraryClose" aria-label="Close music library">Close ✕</button></div><form id="jfSearchForm"><label class="jfSearch"><span class="srOnly">Search music library</span><input id="jfLibrarySearch" type="search" placeholder="Search artists, albums or songs" autocomplete="off"><button type="submit">Search</button></label></form><div class="jfTabs" role="group" aria-label="Browse library by"><button data-jf-tab="artists">Artists</button><button data-jf-tab="albums">Albums</button><button data-jf-tab="songs">Songs</button><button data-jf-tab="playlists">Playlists</button><button data-jf-tab="queue">Up next</button></div><div class="jfContext"><button id="jfLibraryBack" type="button" hidden>← All music</button><span id="jfLibraryContext"></span><button id="jfPlaySelection" type="button" hidden>Play artist</button></div><div id="jfLibraryStatus" role="status" aria-live="polite"></div><div id="jfLibraryItems"></div><button id="jfLibraryMore" type="button" hidden>Load more</button><div class="jfFooter">Plays through the Pi’s selected audio output.</div></div></dialog><div id="piConnectionBanner" role="status" aria-live="polite" hidden><span id="piConnectionText">Connecting to the Pi…</span><button id="piConnectionRetry" type="button">Retry</button></div><div id="dashboardNotice" role="alert" hidden><span id="dashboardNoticeText"></span><button id="dashboardNoticeClose" type="button" aria-label="Dismiss notification">✕</button></div></body>
 </html>
