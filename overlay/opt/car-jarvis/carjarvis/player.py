@@ -50,7 +50,9 @@ def play(urls, headers=None, start=0):
             command("loadfile", url, "append")
     else:
         path = os.path.join(RUN_DIR, "queue.m3u")
-        with open(path, "w", encoding="utf-8") as f:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write("\n".join(urls) + "\n")
         command("loadlist", path, "replace")
     set_("pause", False)

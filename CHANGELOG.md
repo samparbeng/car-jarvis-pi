@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0 — 2026-11-08
+
+### Security
+- Added a commit-pinned, read-only GitHub security-check workflow and weekly dependency-update configuration.
+- Dashboard requests validate the Pi's hostname/local interface addresses and reject cross-site browser API requests and cross-origin actions, reducing CSRF and DNS-rebinding exposure.
+- Strict dashboard HTTP parsing enforces JSON objects, a 64 KiB body limit, bounded concurrent connections, read timeouts and generic unhandled-error responses.
+- Browser responses include anti-framing, nosniff, referrer and restricted embedding/form policies. Existing map, artwork and audio functionality is retained.
+- Atomic JSON saves now use unique owner-only temporary files, preventing concurrent-save collisions and broad local readability.
+- Jellyfin stream URLs no longer include the API key; the player already uses authorization headers. Queue files are created owner-only.
+- Added a Security & access status card. Password-free trusted-network access remains enabled as requested; this is not authentication or HTTPS and does not secure public-internet exposure.
+
 ## 1.7.1 — 2026-11-08
 
 ### Fixed

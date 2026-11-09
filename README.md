@@ -457,7 +457,7 @@ Stage 2 reuses the local AI model downloaded by `build.ps1`, so build the Raspbe
 
 ## Versions and updates
 
-Current release: **1.7.1**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
+Current release: **1.8.0**. See [CHANGELOG.md](CHANGELOG.md) for the graphics, audio/Bluetooth and Jellyfin changes.
 
 Each release has a number in `overlay/opt/car-jarvis/VERSION`, a scoped Git commit and a matching tag (`v1.6.0`, ...). Pi deployments also have timestamped rollback snapshots. A local commit/tag does not imply it has been pushed to GitHub.
 
@@ -642,3 +642,11 @@ Only testable on the Pi with real hardware:
 The dashboard does not simulate headlights. Beam artwork is shown only for a fresh verified OBD headlight-on reading and is removed if the reading is off, stale, invalid or disconnected. The current standard-PID reader does not decode a verified 2019 CX-5 headlight signal, so headlight status is unavailable and the artwork stays off. A verified Mazda decoder is still needed; time of day, dashboard theme, engine state and voltage are not substitutes. No unverified manufacturer-specific diagnostic requests are sent.
 
 The Music screen also shows current playback progress, a seek slider and an Up next button. Up next lists the current queue and lets you jump to a Jellyfin track; unavailable or replaced queue entries return an explicit error.
+
+### Dashboard security boundary
+
+The dashboard validates Host against the Pi hostname, localhost and current interface IPs; optional WEB_ALLOWED_HOSTS entries may name an explicit additional host (comma separated, no wildcard). Browser API requests from another origin are rejected. Requests are bounded to 64 KiB JSON objects and concurrent connections/read time are limited. Keys are sent to Jellyfin using authorization headers, not player URLs.
+
+Password-free access is intentionally retained for this installation. Anyone with network access to the Pi can still use its dashboard APIs; CSRF/Host checks do not authenticate other LAN clients. Do not expose port 80 or management ports to the public internet. WEB_PASSWORD enables the existing optional dashboard login; HTTP Basic credentials require a trusted network or a separately configured HTTPS endpoint. No TLS, firewall or remote-access policy is silently claimed by these app controls.
+
+See [SECURITY.md](SECURITY.md) for the trust boundary, operational limits and private vulnerability reporting.

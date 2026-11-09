@@ -906,6 +906,7 @@
           <div class="diagMeta"><span id="diagChecked">Waiting for first update</span><a href="/" target="_blank" rel="noopener">Open full status page ↗</a></div>
         </div>
 
+<div class="card span" id="securityStatus"><div class="label">Security &amp; access</div><p id="securityAccess" class="help" role="status">Checking access protections…</p><p class="help">Browser requests from unrelated sites are blocked. Private keys stay on the Pi.</p></div>
 <div class="card span" id="audioSettings"><div class="label">Audio output &amp; Bluetooth</div>
 <p class="help">Choose where music and Jarvis replies play. Your USB microphone stays selected.</p>
 <div class="audioOptions"><label>Play sound through<select id="audioMode" onchange="audioModeChanged()"><option value="auto">Automatic · Bluetooth, then USB</option><option value="usb">USB speaker</option><option value="bluetooth">Bluetooth car audio</option><option value="configured">System configuration</option></select></label><label id="audioUsbLabel">USB speaker<select id="audioUsb"></select></label><button type="button" id="audioApply" onclick="saveAudioOutput()">Apply output</button></div>
@@ -1379,6 +1380,7 @@ async function slow() {
   $("sCount").innerHTML = `${up} running` + (down ? ` · <span class="bad">${down} down</span>` : "");
   $("svc").innerHTML = s.services.map(x => `<div class="svc ${x.active === "active" ? "ok" : x.enabled === "enabled" ? "bad" : "muted"}"><i></i><span style="color:var(--text)">${esc(x.name)}</span></div>`).join("");
   $("jfLink").href = s.jellyfin_url;
+  if (document.body.dataset.screen === "system") fetch("/api/security", {cache:"no-store"}).then(r=>r.json()).then(s=>$("securityAccess").textContent=s.message||"Security status unavailable").catch(()=>$("securityAccess").textContent="Security status unavailable");
 }
 
 // ---------------------------------------------------------------- volume knob

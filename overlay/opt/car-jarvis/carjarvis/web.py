@@ -5,6 +5,7 @@ tests the speaker and mic; sends test commands; pairs Bluetooth.
 Set WEB_PASSWORD in the config to require a login (user name: jarvis).
 """
 import base64
+import hmac
 import json
 import os
 import re
@@ -14,7 +15,7 @@ import urllib.parse
 
 import numpy as np
 
-from . import music_library, bluetooth_audio, audio, llm, memory, stt, system, youtube, history_store
+from . import security, music_library, bluetooth_audio, audio, llm, memory, stt, system, youtube, history_store
 from .common import (APP_DIR, RUN_DIR, STATE_DIR, Api, get_logger, http_json, local_url, read_json, setting,
                      speak, try_json, version, write_json_atomic)
 
@@ -25,11 +26,13 @@ MAC = re.compile(r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
 
 
 def check_auth(req):
+    if not security.request_allowed(req):
+        return False
     pw = setting("WEB_PASSWORD")
     if not pw:
         return True
     want = "Basic " + base64.b64encode(f"jarvis:{pw}".encode()).decode()
-    if req.headers.get("Authorization") == want:
+    if hmac.compare_digest(req.headers.get("Authorization", "").encode("utf-8"), want.encode("utf-8")):
         return True
     req.send(401, {"error": "login needed"}, extra={"WWW-Authenticate": 'Basic realm="Car Jarvis"'})
     return False
@@ -381,6 +384,13 @@ def vehicle_history(req):
     return result
 
 
+@api.get("/api/security")
+def security_status(req):
+    return {"authentication": "password" if setting("WEB_PASSWORD") else "trusted-network",
+            "cross_site_protection": True, "host_validation": True, "max_json_bytes": 65536,
+            "https": False, "message": "Password-free mode permits anyone who can reach this Pi to use the dashboard. Keep it on trusted Wi-Fi/hotspot." if not setting("WEB_PASSWORD") else "Dashboard password is enabled. HTTP is not encrypted; use a trusted network."}
+
+
 @api.get("/api/status")
 def status(req):
     return {
@@ -576,7 +586,7 @@ def bt_forget(req):
 def main():
     port = setting("WEB_PORT")
     log.info("status page on port %s", port)
-    api.serve(port, host="0.0.0.0", before=check_auth)
+    api.serve(port, host="0.0.0.0", before=check_auth, strict=True)
 
 
 if __name__ == "__main__":

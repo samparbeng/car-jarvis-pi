@@ -1,0 +1,35 @@
+name: Security and core regression checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check Python syntax
+        run: python3 -m compileall -q overlay/opt/car-jarvis/carjarvis
+      - name: Test HTTP security boundary
+        run: python3 test/test_http_security.py
+      - name: Test music library and queue validation
+        run: python3 test/test_music_library.py
+      - name: Test verified headlight readings
+        run: python3 test/test_headlights.py
+      - name: Test dashboard headlight gate
+        run: node test/test_headlights_ui.cjs

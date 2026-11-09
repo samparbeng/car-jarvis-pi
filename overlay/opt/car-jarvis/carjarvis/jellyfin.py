@@ -61,7 +61,7 @@ class Jellyfin:
         return self.get("/Items", userId=self.user, **params).get("Items", [])
 
     def stream_url(self, item_id):
-        return f"{self.url}/Audio/{item_id}/stream?static=true&ApiKey={self.key}"
+        return f"{self.url}/Audio/{item_id}/stream?static=true"
 
     def song_count(self):
         return self.get("/Items", userId=self.user, Recursive="true", IncludeItemTypes="Audio",

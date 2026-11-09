@@ -6,6 +6,8 @@ import re
 import socket
 import sys
 import time
+import threading
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -148,10 +150,17 @@ def speak(text, wait=False):
 
 
 def write_json_atomic(path, obj):
-    tmp = f"{path}.tmp{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f)
-    os.replace(tmp, path)
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f)
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
 
 
 def read_json(path, default=None):
@@ -208,12 +217,40 @@ class Api:
             return fn
         return deco
 
-    def serve(self, port, host="127.0.0.1", before=None):
+    def make_server(self, port, host="127.0.0.1", before=None, strict=False):
         api = self
 
         class Handler(BaseHTTPRequestHandler):
+            def setup(self):
+                super().setup()
+                if strict:
+                    self.connection.settimeout(15)
+
+            def version_string(self):
+                return "CarJarvis" if strict else super().version_string()
+
+            def end_headers(self):
+                if strict:
+                    from .security import HEADERS
+                    for key, value in HEADERS.items():
+                        self.send_header(key, value)
+                super().end_headers()
+
             def log_message(self, *args):
                 pass
+
+            @staticmethod
+            def reject_constant(value):
+                raise ValueError("Non-finite JSON number")
+
+            @staticmethod
+            def unique_object(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("Duplicate JSON key")
+                    result[key] = value
+                return result
 
             def send(self, code, body, ctype="application/json", extra=None):
                 if not isinstance(body, (bytes, bytearray)):
@@ -228,6 +265,24 @@ class Api:
                 self.wfile.write(body)
 
             def handle_one(self, method):
+                if strict:
+                    if len(self.path) > 8192:
+                        return self.send(414, {"error": "Request target is too long"})
+                    lengths = self.headers.get_all("Content-Length", [])
+                    if self.headers.get("Transfer-Encoding") or len(lengths) > 1:
+                        return self.send(400, {"error": "Unsupported request framing"})
+                    try:
+                        if lengths and not re.fullmatch(r"[0-9]+", lengths[0]):
+                            raise ValueError()
+                        length = int(lengths[0]) if lengths else 0
+                        if length < 0:
+                            raise ValueError()
+                    except ValueError:
+                        return self.send(400, {"error": "Invalid Content-Length"})
+                    if length > 65536:
+                        return self.send(413, {"error": "JSON body exceeds 64 KiB"})
+                    if method == "POST" and length and self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                        return self.send(415, {"error": "Use application/json"})
                 path, _, query = self.path.partition("?")
                 self.query = dict(urllib.parse.parse_qsl(query))
                 if before and not before(self):
@@ -243,14 +298,21 @@ class Api:
                 n = int(self.headers.get("Content-Length") or 0)
                 if n:
                     try:
-                        self.body = json.loads(self.rfile.read(n))
-                    except ValueError:
+                        raw = self.rfile.read(n)
+                        if strict and len(raw) != n:
+                            return self.send(400, {"error": "Incomplete JSON body"})
+                        self.body = json.loads(raw, parse_constant=self.reject_constant, object_pairs_hook=self.unique_object) if strict else json.loads(raw)
+                    except (ValueError, UnicodeError, RecursionError):
                         return self.send(400, {"error": "bad JSON"})
+                    except (TimeoutError, OSError):
+                        return self.send(408, {"error": "Request body timed out"})
+                if strict and not isinstance(self.body, dict):
+                    return self.send(400, {"error": "JSON body must be an object"})
                 try:
                     out = fn(self)
                 except Exception as e:  # keep the service alive whatever a handler does
                     logging.getLogger("api").exception("handler failed")
-                    return self.send(500, {"error": str(e)})
+                    return self.send(500, {"error": "Request failed; check the Pi service logs" if strict else str(e)})
                 if out is None:
                     return  # handler already replied
                 code, out = out if isinstance(out, tuple) else (200, out)
@@ -262,6 +324,31 @@ class Api:
             def do_POST(self):
                 self.handle_one("POST")
 
-        server = ThreadingHTTPServer((host, int(port)), Handler)
+        class BoundedServer(ThreadingHTTPServer):
+            daemon_threads = True
+            def __init__(self, *args, **kwargs):
+                self.slots = threading.BoundedSemaphore(32)
+                super().__init__(*args, **kwargs)
+
+            def process_request(self, request, address):
+                if not self.slots.acquire(blocking=False):
+                    self.shutdown_request(request)
+                    return
+                try:
+                    super().process_request(request, address)
+                except BaseException:
+                    self.slots.release()
+                    raise
+
+            def process_request_thread(self, request, address):
+                try:
+                    super().process_request_thread(request, address)
+                finally:
+                    self.slots.release()
+
+        server = (BoundedServer if strict else ThreadingHTTPServer)((host, int(port)), Handler)
         server.daemon_threads = True
-        server.serve_forever()
+        return server
+
+    def serve(self, port, host="127.0.0.1", before=None, strict=False):
+        self.make_server(port, host, before, strict).serve_forever()
